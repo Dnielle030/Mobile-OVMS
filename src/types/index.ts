@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 export type UserRole = 'ADMIN' | 'RECEPTIONIST' | 'STUDENT';
+=======
+export type UserRole = 'RECEPTIONIST' | 'ADMIN';
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 
 export type Permission =
   | 'visitor:register'
@@ -12,6 +16,7 @@ export type Permission =
   | 'approval:decide'
   | 'report:generate'
   | 'staff:manage'
+<<<<<<< HEAD
   | 'audit:view'
   | 'book:browse'
   | 'book:review'
@@ -33,20 +38,35 @@ export type DepartmentName =
   | 'Library';
 
 export interface SystemUser {
+=======
+  | 'audit:view';
+
+export interface StaffUser {
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   id: string;
   username: string;
   fullName: string;
   email: string;
   role: UserRole;
+<<<<<<< HEAD
   department: DepartmentName;
   section?: string;
   isActive: boolean;
   passwordHash: string;
+=======
+  department: string;
+  isActive: boolean;
+  passwordHash: string; // Format: "<salt>$<hash>"
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   createdAt: string;
   lastLoginAt?: string;
 }
 
+<<<<<<< HEAD
 export type PublicUser = Omit<SystemUser, 'passwordHash'>;
+=======
+export type PublicUser = Omit<StaffUser, 'passwordHash'>;
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 
 export interface AuthSession {
   token: string;
@@ -55,7 +75,10 @@ export interface AuthSession {
   expiresAt: string;
 }
 
+<<<<<<< HEAD
 /* ==================== 1. VISITOR MANAGEMENT TYPES ==================== */
+=======
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 export type VisitStatus =
   | 'PENDING_APPROVAL'
   | 'APPROVED'
@@ -74,10 +97,17 @@ export interface VisitorRecord {
   companyOrAddress?: string;
   purpose: string;
   hostEmployee: string;
+<<<<<<< HEAD
   department: DepartmentName;
   arrivalDate: string;
   timeIn: string | null;
   timeOut: string | null;
+=======
+  department: string;
+  arrivalDate: string; // YYYY-MM-DD
+  timeIn: string | null; // ISO timestamp
+  timeOut: string | null; // ISO timestamp
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   status: VisitStatus;
   checkInMethod: CheckInMethod;
   qrPayload: string;
@@ -98,10 +128,17 @@ export interface LeaveApplication {
   id: string;
   staffUserId: string;
   staffName: string;
+<<<<<<< HEAD
   department: DepartmentName;
   leaveType: 'SICK' | 'VACATION' | 'EMERGENCY';
   startDate: string;
   endDate: string;
+=======
+  department: string;
+  leaveType: 'SICK' | 'VACATION' | 'EMERGENCY' | 'OFFICIAL_BUSINESS';
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   reason: string;
   status: LeaveStatus;
   reviewedByName?: string;
@@ -126,6 +163,7 @@ export type AuditAction =
   | 'STAFF_CREATED'
   | 'STAFF_UPDATED'
   | 'REPORT_GENERATED'
+<<<<<<< HEAD
   | 'RETENTION_EXECUTED'
   | 'BOOK_REVIEW_CREATED'
   | 'BOOK_REVIEW_EDITED'
@@ -133,6 +171,9 @@ export type AuditAction =
   | 'TASK_UPDATED'
   | 'SCHEDULE_ADDED'
   | 'ATTENDANCE_RECORDED';
+=======
+  | 'RETENTION_EXECUTED';
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 
 export interface ActivityLog {
   id: string;
@@ -141,9 +182,16 @@ export interface ActivityLog {
   actorName: string;
   actorRole: UserRole | 'SYSTEM';
   action: AuditAction;
+<<<<<<< HEAD
   targetType: 'VISITOR' | 'STAFF' | 'LEAVE' | 'REPORT' | 'SESSION' | 'BOOK' | 'CAMPUS' | 'SYSTEM';
   targetId?: string;
   summary: string;
+=======
+  targetType: 'VISITOR' | 'STAFF' | 'LEAVE' | 'REPORT' | 'SESSION' | 'SYSTEM';
+  targetId?: string;
+  summary: string;
+  metadata?: Record<string, string | number | boolean>;
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 }
 
 export type ReportPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
@@ -158,14 +206,24 @@ export interface VisitorReport {
   currentlyInside: number;
   checkedOutCount: number;
   pendingApprovalCount: number;
+<<<<<<< HEAD
+=======
+  rejectedCount: number;
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   qrCheckInCount: number;
   manualCheckInCount: number;
   averageDurationMinutes: number;
   byDepartment: Array<{ department: string; count: number }>;
+<<<<<<< HEAD
+=======
+  byPurpose: Array<{ purpose: string; count: number }>;
+  records: VisitorRecord[];
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 }
 
 export interface RetentionPolicy {
   retentionDays: number;
+<<<<<<< HEAD
   lastRunAt?: string;
   lastArchivedCount?: number;
 }
@@ -303,3 +361,9 @@ export interface ScheduleNotification {
   isReadByIds: string[];
   createdAt: string;
 }
+=======
+  autoArchiveEnabled: boolean;
+  lastRunAt?: string;
+  lastArchivedCount?: number;
+}
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c

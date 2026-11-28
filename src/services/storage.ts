@@ -2,7 +2,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
+<<<<<<< HEAD
 const SESSION_KEY = 'campus_hub_secure_session_v1';
+=======
+/**
+ * Storage Abstraction
+ *
+ * Security Control #9 (Session Security):
+ * Auth tokens and active session payloads are stored in `expo-secure-store`
+ * (Keychain on iOS / EncryptedSharedPreferences on Android), with an AsyncStorage
+ * fallback solely for Expo Web previews where SecureStore is unavailable.
+ */
+
+const SESSION_KEY = 'ovms_secure_session_v1';
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
 
 export async function saveSecureSession(serialized: string): Promise<void> {
   if (Platform.OS === 'web') {

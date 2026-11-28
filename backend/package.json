@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "name": "campus-hub-backend",
   "version": "1.0.0",
   "description": "Unified secure REST backend for Visitor Management, Book Reviews, and BSIT 3-6 Schedule/Attendance.",
@@ -6,5 +7,13 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test.js"
+=======
+  "name": "ovms-backend",
+  "version": "1.0.0",
+  "description": "Reference secure REST API for Office Visitor Management System using Node built-in http, crypto, and node:sqlite prepared statements.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+>>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
   }
 }
