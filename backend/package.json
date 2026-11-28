@@ -1,0 +1,10 @@
+{
+  "name": "campus-hub-backend",
+  "version": "1.0.0",
+  "description": "Unified secure REST backend for Visitor Management, Book Reviews, and BSIT 3-6 Schedule/Attendance.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  }
+}
