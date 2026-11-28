@@ -1,0 +1,9 @@
+{
+  "name": "ovms-backend",
+  "version": "1.0.0",
+  "description": "Reference secure REST API for Office Visitor Management System using Node built-in http, crypto, and node:sqlite prepared statements.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

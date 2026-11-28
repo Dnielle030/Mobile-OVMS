@@ -1,0 +1,150 @@
+export type UserRole = 'RECEPTIONIST' | 'ADMIN';
+
+export type Permission =
+  | 'visitor:register'
+  | 'visitor:checkin_checkout'
+  | 'visitor:view_current'
+  | 'visitor:view_logs'
+  | 'visitor:view_unmasked_pii'
+  | 'visitor:edit'
+  | 'visitor:archive'
+  | 'approval:view'
+  | 'approval:decide'
+  | 'report:generate'
+  | 'staff:manage'
+  | 'audit:view';
+
+export interface StaffUser {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  isActive: boolean;
+  passwordHash: string; // Format: "<salt>$<hash>"
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export type PublicUser = Omit<StaffUser, 'passwordHash'>;
+
+export interface AuthSession {
+  token: string;
+  user: PublicUser;
+  issuedAt: string;
+  expiresAt: string;
+}
+
+export type VisitStatus =
+  | 'PENDING_APPROVAL'
+  | 'APPROVED'
+  | 'CHECKED_IN'
+  | 'CHECKED_OUT'
+  | 'REJECTED'
+  | 'ARCHIVED';
+
+export type CheckInMethod = 'MANUAL' | 'QR_CODE';
+
+export interface VisitorRecord {
+  id: string;
+  badgeCode: string;
+  fullName: string;
+  contactNumber: string;
+  companyOrAddress?: string;
+  purpose: string;
+  hostEmployee: string;
+  department: string;
+  arrivalDate: string; // YYYY-MM-DD
+  timeIn: string | null; // ISO timestamp
+  timeOut: string | null; // ISO timestamp
+  status: VisitStatus;
+  checkInMethod: CheckInMethod;
+  qrPayload: string;
+  registeredByUserId: string;
+  registeredByName: string;
+  approvedByUserId?: string;
+  approvedByName?: string;
+  checkedOutByUserId?: string;
+  checkedOutByName?: string;
+  notes?: string;
+  updatedAt: string;
+  archivedAt?: string;
+}
+
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LeaveApplication {
+  id: string;
+  staffUserId: string;
+  staffName: string;
+  department: string;
+  leaveType: 'SICK' | 'VACATION' | 'EMERGENCY' | 'OFFICIAL_BUSINESS';
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  reason: string;
+  status: LeaveStatus;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export type AuditAction =
+  | 'AUTH_LOGIN_SUCCESS'
+  | 'AUTH_LOGIN_FAILED'
+  | 'AUTH_LOGOUT'
+  | 'VISITOR_REGISTERED'
+  | 'VISITOR_CHECKED_IN'
+  | 'VISITOR_CHECKED_OUT'
+  | 'VISITOR_QR_SCANNED'
+  | 'VISITOR_EDITED'
+  | 'VISITOR_APPROVED'
+  | 'VISITOR_REJECTED'
+  | 'VISITOR_ARCHIVED'
+  | 'LEAVE_SUBMITTED'
+  | 'LEAVE_DECIDED'
+  | 'STAFF_CREATED'
+  | 'STAFF_UPDATED'
+  | 'REPORT_GENERATED'
+  | 'RETENTION_EXECUTED';
+
+export interface ActivityLog {
+  id: string;
+  timestamp: string;
+  actorUserId: string;
+  actorName: string;
+  actorRole: UserRole | 'SYSTEM';
+  action: AuditAction;
+  targetType: 'VISITOR' | 'STAFF' | 'LEAVE' | 'REPORT' | 'SESSION' | 'SYSTEM';
+  targetId?: string;
+  summary: string;
+  metadata?: Record<string, string | number | boolean>;
+}
+
+export type ReportPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+export interface VisitorReport {
+  period: ReportPeriod;
+  generatedAt: string;
+  generatedBy: string;
+  startDate: string;
+  endDate: string;
+  totalVisitors: number;
+  currentlyInside: number;
+  checkedOutCount: number;
+  pendingApprovalCount: number;
+  rejectedCount: number;
+  qrCheckInCount: number;
+  manualCheckInCount: number;
+  averageDurationMinutes: number;
+  byDepartment: Array<{ department: string; count: number }>;
+  byPurpose: Array<{ purpose: string; count: number }>;
+  records: VisitorRecord[];
+}
+
+export interface RetentionPolicy {
+  retentionDays: number;
+  autoArchiveEnabled: boolean;
+  lastRunAt?: string;
+  lastArchivedCount?: number;
+}
