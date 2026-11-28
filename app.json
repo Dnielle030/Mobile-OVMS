@@ -1,12 +1,7 @@
 {
   "expo": {
-<<<<<<< HEAD
     "name": "campus-hub-system",
     "slug": "campus-hub-system",
-=======
-    "name": "office-visitor-management",
-    "slug": "office-visitor-management",
->>>>>>> b84f4a4fb69de71021129aa5c101d4b010c79c8c
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
