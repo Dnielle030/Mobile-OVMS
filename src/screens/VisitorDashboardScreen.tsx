@@ -57,8 +57,11 @@ export const VisitorDashboardScreen: React.FC = () => {
   const today = getTodayIsoDate();
   const inside = visitors.filter((v) => v.status === 'CHECKED_IN');
   const todayCount = visitors.filter((v) => v.arrivalDate === today).length;
-  const pendingCount = visitors.filter((v) => v.status === 'PENDING_APPROVAL').length;
+  const pendingCount = visitors.filter(
+    (v) => v.status === 'PENDING_APPROVAL' || v.status === 'AWAITING_CHECK_IN'
+  ).length;
   const approved = visitors.filter((v) => v.status === 'APPROVED');
+  const awaitingCheckIn = visitors.filter((v) => v.status === 'AWAITING_CHECK_IN');
 
   const handleTimeOut = async (v: VisitorRecord) => {
     if (!user) return;
@@ -78,18 +81,6 @@ export const VisitorDashboardScreen: React.FC = () => {
       await loadData();
     } catch (err) {
       Alert.alert('Error', (err as Error).message);
-    }
-  };
-
-  const handleQrAction = async (payload: string) => {
-    if (!user) return;
-    try {
-      const res = await hubService.processQrScan(user, payload);
-      setQrVisitor(null);
-      Alert.alert('QR Success', `${res.visitor.fullName} — ${res.action.replace('_', ' ')}`);
-      await loadData();
-    } catch (err) {
-      Alert.alert('QR Error', (err as Error).message);
     }
   };
 
@@ -160,6 +151,28 @@ export const VisitorDashboardScreen: React.FC = () => {
           </>
         ) : null}
 
+        {awaitingCheckIn.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>Awaiting QR Check-In ({awaitingCheckIn.length})</Text>
+            {awaitingCheckIn.map((v) => (
+              <View key={v.id} style={styles.card}>
+                <View style={styles.rowTop}>
+                  <Text style={styles.name}>{v.fullName}</Text>
+                  <StatusBadge status={v.status} />
+                </View>
+                <Text style={styles.meta}>
+                  {v.badgeCode} • {v.department} • Host: {v.hostEmployee}
+                </Text>
+                <View style={styles.actions}>
+                  <TouchableOpacity style={styles.qrBtn} onPress={() => setQrVisitor(v)}>
+                    <Text style={styles.qrText}>QR Pass</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
+
         <Text style={styles.sectionTitle}>Currently Inside Office ({inside.length})</Text>
         {inside.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -199,7 +212,6 @@ export const VisitorDashboardScreen: React.FC = () => {
         visitor={qrVisitor}
         visible={Boolean(qrVisitor)}
         onClose={() => setQrVisitor(null)}
-        onScanAction={handleQrAction}
       />
     </SafeAreaView>
   );

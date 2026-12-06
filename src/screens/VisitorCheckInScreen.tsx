@@ -59,7 +59,6 @@ export const VisitorCheckInScreen: React.FC = () => {
     reason?: string;
   } | null>(null);
   const [processing, setProcessing] = useState(false);
-  const [manualQr, setManualQr] = useState('');
   const [quickPasses, setQuickPasses] = useState<VisitorRecord[]>([]);
 
   useEffect(() => {
@@ -69,12 +68,21 @@ export const VisitorCheckInScreen: React.FC = () => {
   const loadQrPasses = async () => {
     if (!user) return;
     const list = await hubService.getVisitors(user);
-    setQuickPasses(list.filter((v) => v.status === 'APPROVED' || v.status === 'CHECKED_IN').slice(0, 5));
+    setQuickPasses(
+      list
+        .filter(
+          (v) =>
+            v.status === 'AWAITING_CHECK_IN' ||
+            v.status === 'APPROVED' ||
+            v.status === 'CHECKED_IN'
+        )
+        .slice(0, 5)
+    );
   };
 
   useEffect(() => {
     if (mode === 'QR_SCAN' && user) {
-      loadQrPasses().catch(() => undefined);
+      loadQrPasses().catch((err) => Alert.alert('Error', (err as Error).message));
     }
   }, [mode, user]);
 
@@ -98,14 +106,12 @@ export const VisitorCheckInScreen: React.FC = () => {
     }
   };
 
-  // Step 1: scanning only LOOKS UP the visitor. Nothing is checked in/out yet.
   const handleQr = async (payload: string) => {
     if (!user || scanLock.current) return;
     scanLock.current = true;
     try {
-      const res = await hubService.lookupVisitorByQr(user, payload);
-      setManualQr('');
-      setScanned(res);
+      const result = await hubService.lookupVisitorByQr(user, payload);
+      setScanned(result);
     } catch (err) {
       const unlock = () => {
         scanLock.current = false;
@@ -121,7 +127,6 @@ export const VisitorCheckInScreen: React.FC = () => {
     scanLock.current = false;
   };
 
-  // Step 2: the receptionist taps Check In or Check Out.
   const confirmAction = async () => {
     if (!user || !scanned || !scanned.nextAction) return;
     setProcessing(true);
@@ -132,11 +137,11 @@ export const VisitorCheckInScreen: React.FC = () => {
       } else {
         await hubService.checkOutVisitor(user, visitor.id, 'QR_CODE');
       }
+      await loadQrPasses();
       Alert.alert(
         nextAction === 'CHECK_IN' ? 'Checked In' : 'Checked Out',
         `${visitor.fullName} (${visitor.badgeCode})`
       );
-      await loadQrPasses();
     } catch (err) {
       Alert.alert('Error', (err as Error).message);
     } finally {
@@ -263,30 +268,17 @@ export const VisitorCheckInScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             )}
-
-            <Text style={styles.label}>Or Paste Signed QR Payload</Text>
-            <TextInput
-              style={styles.input}
-              value={manualQr}
-              onChangeText={setManualQr}
-              placeholder="OVMS1|vis_...|V-2026-...|SIG"
-              autoCapitalize="none"
-            />
-            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: Colors.accent }]} onPress={() => void handleQr(manualQr)}>
-              <Text style={styles.submitText}>Verify & Process QR</Text>
-            </TouchableOpacity>
           </View>
 
           <View style={styles.card}>
             <Text style={styles.quickHeading}>Registered Visitors (Ready / Inside)</Text>
             {quickPasses.map((p) => (
-              <TouchableOpacity key={p.id} style={styles.passRow} onPress={() => void handleQr(p.qrPayload)}>
+              <View key={p.id} style={styles.passRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.passName}>{p.fullName}</Text>
                   <Text style={styles.passMeta}>{p.badgeCode} • {p.department} • {p.status}</Text>
                 </View>
-                <Text style={styles.passAction}>{p.status === 'CHECKED_IN' ? 'Scan Out' : 'Scan In'}</Text>
-              </TouchableOpacity>
+              </View>
             ))}
           </View>
         </ScrollView>
@@ -331,5 +323,4 @@ const styles = StyleSheet.create({
   passRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: Colors.border },
   passName: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
   passMeta: { fontSize: 11, color: Colors.textSecondary },
-  passAction: { fontSize: 12, fontWeight: '700', color: Colors.accent },
 });

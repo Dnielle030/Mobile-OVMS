@@ -51,6 +51,7 @@ export interface AuthSession {
 /* ==================== 1. VISITOR MANAGEMENT TYPES ==================== */
 export type VisitStatus =
   | 'PENDING_APPROVAL'
+  | 'AWAITING_CHECK_IN'
   | 'APPROVED'
   | 'CHECKED_IN'
   | 'CHECKED_OUT'

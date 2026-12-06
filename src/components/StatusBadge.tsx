@@ -9,6 +9,7 @@ const MAP: Record<AnyStatus, { bg: string; text: string; label: string }> = {
   CHECKED_IN: { bg: Colors.successSoft, text: Colors.success, label: 'INSIDE' },
   CHECKED_OUT: { bg: Colors.neutralSoft, text: Colors.textSecondary, label: 'CHECKED OUT' },
   PENDING_APPROVAL: { bg: Colors.warningSoft, text: Colors.warning, label: 'PENDING' },
+  AWAITING_CHECK_IN: { bg: Colors.warningSoft, text: Colors.warning, label: 'AWAITING CHECK-IN' },
   PENDING: { bg: Colors.warningSoft, text: Colors.warning, label: 'PENDING' },
   APPROVED: { bg: Colors.primarySoft, text: Colors.primary, label: 'APPROVED' },
   REJECTED: { bg: Colors.dangerSoft, text: Colors.danger, label: 'REJECTED' },

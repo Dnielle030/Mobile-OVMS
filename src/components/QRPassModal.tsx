@@ -10,8 +10,7 @@ export const QRPassModal: React.FC<{
   visitor: VisitorRecord | null;
   visible: boolean;
   onClose: () => void;
-  onScanAction?: (payload: string) => void;
-}> = ({ visitor, visible, onClose, onScanAction }) => {
+}> = ({ visitor, visible, onClose }) => {
   if (!visitor) return null;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -39,13 +38,6 @@ export const QRPassModal: React.FC<{
               {visitor.qrPayload}
             </Text>
           </View>
-          {onScanAction && (visitor.status === 'APPROVED' || visitor.status === 'CHECKED_IN') ? (
-            <TouchableOpacity style={styles.scanBtn} onPress={() => onScanAction(visitor.qrPayload)}>
-              <Text style={styles.scanText}>
-                {visitor.status === 'CHECKED_IN' ? 'Scan QR to Time Out' : 'Scan QR to Check In'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
             <Text style={styles.closeText}>Close</Text>
           </TouchableOpacity>
@@ -87,15 +79,6 @@ const styles = StyleSheet.create({
   },
   payloadLbl: { fontSize: 10, fontWeight: '700', color: Colors.textSecondary },
   payloadText: { fontSize: 11, color: Colors.textPrimary, fontFamily: 'monospace', marginTop: 2 },
-  scanBtn: {
-    width: '100%',
-    marginTop: Spacing.md,
-    backgroundColor: Colors.accent,
-    paddingVertical: 11,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-  },
-  scanText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   closeBtn: {
     width: '100%',
     marginTop: Spacing.sm,
