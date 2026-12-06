@@ -54,9 +54,6 @@ export const VisitorCheckInScreen: React.FC = () => {
   const [scanLock, setScanLock] = useState(false);
   const [manualQr, setManualQr] = useState('');
   const [quickPasses, setQuickPasses] = useState<VisitorRecord[]>([]);
-  const [studentPasses, setStudentPasses] = useState<
-    Array<{ id: string; fullName: string; badgeCode: string; department: DepartmentName; qrPayload: string; isCheckedIn: boolean }>
-  >([]);
 
   useEffect(() => {
     if (route.params?.initialMode === 'QR_SCAN') setMode('QR_SCAN');
@@ -64,12 +61,8 @@ export const VisitorCheckInScreen: React.FC = () => {
 
   const loadQrPasses = async () => {
     if (!user) return;
-    const [list, stuList] = await Promise.all([
-      hubService.getVisitors(user),
-      hubService.getStudentQuickPasses(user),
-    ]);
+    const list = await hubService.getVisitors(user);
     setQuickPasses(list.filter((v) => v.status === 'APPROVED' || v.status === 'CHECKED_IN').slice(0, 5));
-    setStudentPasses(stuList.slice(0, 4));
   };
 
   useEffect(() => {
@@ -213,22 +206,7 @@ export const VisitorCheckInScreen: React.FC = () => {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.quickHeading}>Integrated Student QR Passes</Text>
-            {studentPasses.map((s) => (
-              <TouchableOpacity key={s.id} style={styles.passRow} onPress={() => void handleQr(s.qrPayload)}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.passName}>{s.fullName}</Text>
-                  <Text style={styles.passMeta}>
-                    {s.badgeCode} • {s.department} • {s.isCheckedIn ? 'INSIDE OFFICE' : 'READY TO ENTER'}
-                  </Text>
-                </View>
-                <Text style={styles.passAction}>{s.isCheckedIn ? 'Scan Out' : 'Scan In'}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.quickHeading}>Quick Scan Test (Approved / Inside)</Text>
+            <Text style={styles.quickHeading}>Registered Visitors (Ready / Inside)</Text>
             {quickPasses.map((p) => (
               <TouchableOpacity key={p.id} style={styles.passRow} onPress={() => void handleQr(p.qrPayload)}>
                 <View style={{ flex: 1 }}>

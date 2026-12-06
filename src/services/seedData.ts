@@ -2,7 +2,6 @@
   ActivityLog,
   LeaveApplication,
   RetentionPolicy,
-  StudentVisitPref,
   SystemUser,
   VisitorRecord,
 } from '../types';
@@ -15,7 +14,6 @@ export interface UnifiedDatabase {
   leaves: LeaveApplication[];
   logs: ActivityLog[];
   retention: RetentionPolicy;
-  studentVisitPrefs: Record<string, StudentVisitPref>;
 }
 
 function daysAgoIsoDate(daysAgo: number): string {
@@ -37,7 +35,6 @@ export async function buildInitialDatabase(): Promise<UnifiedDatabase> {
   const today = getTodayIsoDate();
   const adminHash = await hashPassword('Admin@2026');
   const staffHash = await hashPassword('Staff@2026');
-  const studentHash = await hashPassword('Student@2026');
 
   // Exact sample people: Jonathan Coja, Danielle Peradilla, Harvie Marcelo, Lance Munar,
   // Roben Bergado, Johhny Science, Ivan Lopez, Cavite Subion, Ian Rabanzo, Tenz, Neon, Hush
@@ -63,42 +60,6 @@ export async function buildInitialDatabase(): Promise<UnifiedDatabase> {
       isActive: true,
       passwordHash: staffHash,
       createdAt: isoAtDaysAgo(45, 8, 0),
-    },
-    {
-      id: 'usr_stu_01',
-      username: 'student',
-      fullName: 'Harvie Marcelo',
-      email: 'harvie.marcelo@campus.edu',
-      role: 'STUDENT',
-      department: 'DIT',
-      section: 'BSIT 3-6',
-      isActive: true,
-      passwordHash: studentHash,
-      createdAt: isoAtDaysAgo(30, 8, 0),
-    },
-    {
-      id: 'usr_stu_02',
-      username: 'lance.munar',
-      fullName: 'Lance Munar',
-      email: 'lance.munar@campus.edu',
-      role: 'STUDENT',
-      department: 'DIT',
-      section: 'BSIT 3-6',
-      isActive: true,
-      passwordHash: studentHash,
-      createdAt: isoAtDaysAgo(30, 8, 0),
-    },
-    {
-      id: 'usr_stu_03',
-      username: 'roben.bergado',
-      fullName: 'Roben Bergado',
-      email: 'roben.bergado@campus.edu',
-      role: 'STUDENT',
-      department: 'DIET',
-      section: 'BSIT 3-6',
-      isActive: true,
-      passwordHash: studentHash,
-      createdAt: isoAtDaysAgo(25, 8, 0),
     },
   ];
 
@@ -221,6 +182,24 @@ export async function buildInitialDatabase(): Promise<UnifiedDatabase> {
       checkedOutByName: 'Danielle Peradilla',
       updatedAt: isoAtDaysAgo(100, 12, 30),
     },
+    {
+      id: 'vis_1007',
+      badgeCode: 'V-2026-1007',
+      fullName: 'Hush',
+      contactNumber: '09155551234',
+      companyOrAddress: 'Visitor (self-registered)',
+      purpose: 'Submit capstone documents',
+      hostEmployee: 'Jonathan Coja',
+      department: 'CEIT',
+      arrivalDate: today,
+      timeIn: null,
+      timeOut: null,
+      status: 'APPROVED',
+      checkInMethod: 'QR_CODE',
+      registeredByUserId: 'self_service',
+      registeredByName: 'Self-Service (Visitor)',
+      updatedAt: isoAtDaysAgo(0, 8, 30),
+    },
   ];
 
   const visitors: VisitorRecord[] = await Promise.all(
@@ -287,12 +266,5 @@ export async function buildInitialDatabase(): Promise<UnifiedDatabase> {
     leaves,
     logs,
     retention: { retentionDays: 90 },
-    studentVisitPrefs: {
-      usr_stu_01: {
-        purpose: 'DIT Office Consultation',
-        hostEmployee: 'Jonathan Coja',
-        department: 'DIT',
-      },
-    },
   };
 }

@@ -162,7 +162,7 @@ export const AdminAuditStaffScreen: React.FC = () => {
               <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password (8+ chars, 1 Upper, 1 Digit)" secureTextEntry />
 
               <View style={styles.chipRow}>
-                {(['RECEPTIONIST', 'ADMIN', 'STUDENT'] as UserRole[]).map((r) => (
+                {(['RECEPTIONIST', 'ADMIN'] as UserRole[]).map((r) => (
                   <TouchableOpacity
                     key={r}
                     style={[styles.chip, role === r && styles.chipActive]}

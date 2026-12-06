@@ -8,7 +8,6 @@
   PublicUser,
   ReportPeriod,
   RetentionPolicy,
-  StudentVisitPref,
   SystemUser,
   UserRole,
   VisitStatus,
@@ -63,7 +62,17 @@ async function getDb(): Promise<UnifiedDatabase> {
     dbPromise = (async () => {
       const existing = await readJsonItem<UnifiedDatabase>(DB_KEY);
       if (existing && Array.isArray(existing.users) && Array.isArray(existing.visitors)) {
-        if (!existing.studentVisitPrefs) existing.studentVisitPrefs = {};
+        // Migration: student accounts were removed (visitors no longer need an account).
+        let changed = false;
+        const usersBefore = existing.users.length;
+        existing.users = existing.users.filter((u) => (u.role as string) !== 'STUDENT');
+        if (existing.users.length !== usersBefore) changed = true;
+        const loose = existing as unknown as Record<string, unknown>;
+        if ('studentVisitPrefs' in loose) {
+          delete loose.studentVisitPrefs;
+          changed = true;
+        }
+        if (changed) await writeJsonItem(DB_KEY, existing);
         return existing;
       }
       const seeded = await buildInitialDatabase();
@@ -233,6 +242,64 @@ export const hubService = {
     return record;
   },
 
+  /**
+   * PUBLIC (no login). A visitor fills the form and receives a signed QR pass.
+   * The record is created as APPROVED with no time-in, so the receptionist's
+   * first scan checks the visitor in and the second scan checks them out.
+   */
+  async registerVisitorSelfService(rawInput: VisitorFormInput): Promise<VisitorRecord> {
+    const input = validateVisitorInput(rawInput);
+    const db = await getDb();
+
+    // Basic anti-spam: max 3 unused passes per contact number per arrival date.
+    const unused = db.visitors.filter(
+      (v) =>
+        v.contactNumber === input.contactNumber &&
+        v.arrivalDate === input.arrivalDate &&
+        v.status === 'APPROVED'
+    ).length;
+    if (unused >= 3) {
+      throw new ValidationError('Too many unused passes for this contact number. Please see the receptionist.');
+    }
+
+    const id = createId('vis');
+    const badgeCode = `V-${new Date().getFullYear()}-${1001 + db.visitors.length}`;
+    const nowIso = new Date().toISOString();
+
+    const record: VisitorRecord = {
+      id,
+      badgeCode,
+      fullName: input.fullName,
+      contactNumber: input.contactNumber,
+      companyOrAddress: input.companyOrAddress,
+      purpose: input.purpose,
+      hostEmployee: input.hostEmployee,
+      department: input.department,
+      arrivalDate: input.arrivalDate,
+      timeIn: null,
+      timeOut: null,
+      status: 'APPROVED',
+      checkInMethod: 'QR_CODE',
+      qrPayload: await signQrPayload(id, badgeCode),
+      registeredByUserId: 'self_service',
+      registeredByName: 'Self-Service (Visitor)',
+      notes: input.notes,
+      updatedAt: nowIso,
+    };
+
+    db.visitors.unshift(record);
+    appendAudit(
+      db,
+      { id: 'self_service', fullName: record.fullName, role: 'SYSTEM' },
+      'VISITOR_REGISTERED',
+      'VISITOR',
+      `Self-registered ${record.fullName} (${record.department}). QR pass issued (${badgeCode}).`,
+      record.id
+    );
+    await saveDb(db);
+    return record;
+  },
+
   async checkInVisitor(actor: PublicUser, visitorId: string, method: CheckInMethod = 'MANUAL'): Promise<VisitorRecord> {
     requirePermission(actor, 'visitor:checkin_checkout');
     const db = await getDb();
@@ -304,62 +371,7 @@ export const hubService = {
       throw new Error(`QR pass cannot be used because status is ${record.status}.`);
     }
 
-    // Integrated Student QR Pass support
-    const student = db.users.find((u) => u.id === verified.visitorId && u.role === 'STUDENT');
-    if (!student) throw new Error('QR pass does not match any visitor or student.');
-    if (!student.isActive) throw new Error('Student account is deactivated.');
-
-    const activeStudentVisit = db.visitors.find(
-      (v) => v.studentUserId === student.id && v.status === 'CHECKED_IN'
-    );
-    if (activeStudentVisit) {
-      return {
-        visitor: await this.checkOutVisitor(actor, activeStudentVisit.id, 'QR_CODE'),
-        action: 'CHECKED_OUT',
-      };
-    }
-
-    const pref = db.studentVisitPrefs?.[student.id] ?? {
-      purpose: 'Student Office Visit',
-      hostEmployee: 'Office Staff',
-      department: student.department,
-    };
-    const nowIso = new Date().toISOString();
-    const visitId = createId('vis');
-    const badgeCode = `STU-${new Date().getFullYear()}-${1001 + db.visitors.length}`;
-    const studentVisit: VisitorRecord = {
-      id: visitId,
-      badgeCode,
-      fullName: student.fullName,
-      contactNumber: '09170000000',
-      companyOrAddress: student.section ? `${student.department} (${student.section})` : student.department,
-      purpose: pref.purpose,
-      hostEmployee: pref.hostEmployee,
-      department: pref.department,
-      arrivalDate: getTodayIsoDate(),
-      timeIn: nowIso,
-      timeOut: null,
-      status: 'CHECKED_IN',
-      checkInMethod: 'QR_CODE',
-      qrPayload: qrPayload.trim(),
-      studentUserId: student.id,
-      registeredByUserId: actor.id,
-      registeredByName: actor.fullName,
-      notes: 'Integrated Student QR Pass',
-      updatedAt: nowIso,
-    };
-
-    db.visitors.unshift(studentVisit);
-    appendAudit(
-      db,
-      actor,
-      'VISITOR_QR_SCANNED',
-      'VISITOR',
-      `Student QR check-in for ${student.fullName} (${badgeCode} -> ${pref.department}).`,
-      studentVisit.id
-    );
-    await saveDb(db);
-    return { visitor: studentVisit, action: 'CHECKED_IN' };
+    throw new Error('QR pass does not match any registered visitor.');
   },
 
   async editVisitorRecord(actor: PublicUser, visitorId: string, updates: VisitorFormInput, reason: string): Promise<VisitorRecord> {
@@ -541,7 +553,6 @@ export const hubService = {
       email: sanitizeText(input.email).toLowerCase(),
       role: input.role,
       department: input.department,
-      section: input.role === 'STUDENT' ? 'BSIT 3-6' : undefined,
       isActive: true,
       passwordHash: await hashPassword(input.password),
       createdAt: new Date().toISOString(),
@@ -607,78 +618,4 @@ export const hubService = {
     await saveDb(db);
     return record;
   },
-
-  /* ==================== INTEGRATED STUDENT QR PASS ==================== */
-  async getStudentQrPassData(actor: PublicUser): Promise<{
-    badgeCode: string;
-    qrPayload: string;
-    activeVisit: VisitorRecord | null;
-    recentVisits: VisitorRecord[];
-    visitPref: StudentVisitPref;
-  }> {
-    requirePermission(actor, 'student:qr_pass');
-    const db = await getDb();
-    const badgeCode = `STU-${new Date().getFullYear()}-${actor.id.slice(-4).toUpperCase()}`;
-    const qrPayload = await signQrPayload(actor.id, badgeCode);
-    const myVisits = db.visitors.filter((v) => v.studentUserId === actor.id);
-    const activeVisit = myVisits.find((v) => v.status === 'CHECKED_IN') ?? null;
-    const visitPref = db.studentVisitPrefs?.[actor.id] ?? {
-      purpose: 'Office Consultation',
-      hostEmployee: 'Office Staff',
-      department: actor.department,
-    };
-    return {
-      badgeCode,
-      qrPayload,
-      activeVisit,
-      recentVisits: myVisits.slice(0, 15),
-      visitPref,
-    };
-  },
-
-  async updateStudentVisitPref(actor: PublicUser, pref: StudentVisitPref): Promise<StudentVisitPref> {
-    requirePermission(actor, 'student:qr_pass');
-    const purpose = assertSafeText(pref.purpose, 'Purpose of visit');
-    const hostEmployee = assertSafeText(pref.hostEmployee, 'Staff / Faculty to visit');
-    if (purpose.length < 3 || purpose.length > 160) {
-      throw new ValidationError('Purpose of visit must be 3 to 160 characters.');
-    }
-    if (hostEmployee.length < 2 || hostEmployee.length > 80) {
-      throw new ValidationError('Staff / Faculty name must be 2 to 80 characters.');
-    }
-    const db = await getDb();
-    if (!db.studentVisitPrefs) db.studentVisitPrefs = {};
-    const next: StudentVisitPref = {
-      purpose,
-      hostEmployee,
-      department: pref.department,
-    };
-    db.studentVisitPrefs[actor.id] = next;
-    await saveDb(db);
-    return next;
-  },
-
-  async getStudentQuickPasses(actor: PublicUser): Promise<
-    Array<{ id: string; fullName: string; badgeCode: string; department: DepartmentName; qrPayload: string; isCheckedIn: boolean }>
-  > {
-    requirePermission(actor, 'visitor:checkin_checkout');
-    const db = await getDb();
-    const students = db.users.filter((u) => u.role === 'STUDENT' && u.isActive);
-    return Promise.all(
-      students.map(async (s) => {
-        const badgeCode = `STU-${new Date().getFullYear()}-${s.id.slice(-4).toUpperCase()}`;
-        const qrPayload = await signQrPayload(s.id, badgeCode);
-        const isCheckedIn = db.visitors.some((v) => v.studentUserId === s.id && v.status === 'CHECKED_IN');
-        return {
-          id: s.id,
-          fullName: s.fullName,
-          badgeCode,
-          department: s.department,
-          qrPayload,
-          isCheckedIn,
-        };
-      })
-    );
-  },
 };
-

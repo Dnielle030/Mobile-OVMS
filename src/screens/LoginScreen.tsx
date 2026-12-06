@@ -14,7 +14,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { Colors, Radius, Spacing } from '../theme/tokens';
 
-export const LoginScreen: React.FC = () => {
+type Props = {
+  /** Called when a visitor taps "Register as Visitor" (no login needed). */
+  onVisitorRegister: () => void;
+};
+
+export const LoginScreen: React.FC<Props> = ({ onVisitorRegister }) => {
   const { signIn } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -40,18 +45,36 @@ export const LoginScreen: React.FC = () => {
           </View>
           <Text style={styles.title}>Office Visitor Management</Text>
           <Text style={styles.subtitle}>
-            Visitor Monitoring • RBAC Security • Integrated Student QR Pass
+            Visitor Monitoring • RBAC Security • QR Visitor Pass
           </Text>
         </View>
 
+        {/* Visitor entry: no account required */}
+        <TouchableOpacity
+  style={styles.visitorCta}
+  onPress={() => {
+    console.log('visitor button pressed');
+    onVisitorRegister();
+  }}
+>
+          <Ionicons name="qr-code-outline" size={22} color={Colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.visitorTitle}>I'm a Visitor</Text>
+            <Text style={styles.visitorSub}>
+              No account needed. Fill out a form and get your QR pass.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.textSecondary} />
+        </TouchableOpacity>
+
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sign In (RBAC Protected)</Text>
+          <Text style={styles.cardTitle}>Staff Sign In (RBAC Protected)</Text>
           <Text style={styles.label}>Username</Text>
           <TextInput
             style={styles.input}
             value={username}
             onChangeText={setUsername}
-            placeholder="admin, receptionist, or student"
+            placeholder="admin or receptionist"
             autoCapitalize="none"
           />
 
@@ -72,7 +95,7 @@ export const LoginScreen: React.FC = () => {
             )}
           </TouchableOpacity>
 
-          <Text style={styles.demoTitle}>Quick Demo Role Accounts</Text>
+          <Text style={styles.demoTitle}>Quick Demo Staff Accounts</Text>
           <View style={styles.demoCol}>
             <TouchableOpacity
               style={styles.demoBtn}
@@ -97,19 +120,6 @@ export const LoginScreen: React.FC = () => {
               </Text>
               <Text style={styles.demoCred}>admin / Admin@2026</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.demoBtn, { backgroundColor: Colors.violetSoft }]}
-              onPress={() => {
-                setUsername('student');
-                setPassword('Student@2026');
-              }}
-            >
-              <Text style={[styles.demoRole, { color: Colors.violet }]}>
-                Student — Harvie Marcelo (BSIT 3-6)
-              </Text>
-              <Text style={styles.demoCred}>student / Student@2026</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -132,6 +142,19 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 21, fontWeight: '800', color: Colors.textPrimary, textAlign: 'center' },
   subtitle: { fontSize: 12, color: Colors.textSecondary, textAlign: 'center', marginTop: 4 },
+  visitorCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    marginBottom: Spacing.lg,
+  },
+  visitorTitle: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary },
+  visitorSub: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,

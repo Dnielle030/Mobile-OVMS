@@ -27,7 +27,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (raw) {
           const parsed = JSON.parse(raw) as AuthSession;
           const exp = new Date(parsed.expiresAt).getTime();
-          if (!Number.isNaN(exp) && exp > Date.now() && parsed.user?.isActive) {
+          if (
+  !Number.isNaN(exp) &&
+  exp > Date.now() &&
+  parsed.user?.isActive &&
+  (parsed.user.role as string) !== 'STUDENT'
+) {
             if (active) setSession(parsed);
           } else {
             await clearSecureSession();
