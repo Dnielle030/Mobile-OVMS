@@ -300,6 +300,28 @@ export const hubService = {
     return record;
   },
 
+  /**
+   * Scan step 1: verify the signed QR and identify the visitor WITHOUT changing anything.
+   * The receptionist then confirms Check In / Check Out explicitly.
+   */
+  async lookupVisitorByQr(
+    actor: PublicUser,
+    qrPayload: string
+  ): Promise<{ visitor: VisitorRecord; nextAction: 'CHECK_IN' | 'CHECK_OUT' | null; reason?: string }> {
+    requirePermission(actor, 'visitor:checkin_checkout');
+    const verified = await verifyQrPayload(qrPayload);
+    if (!verified.valid || !verified.visitorId) {
+      throw new ValidationError(verified.reason ?? 'Invalid QR code.');
+    }
+    const db = await getDb();
+    const visitor = db.visitors.find((v) => v.id === verified.visitorId);
+    if (!visitor) throw new Error('QR pass does not match any registered visitor.');
+
+    if (visitor.status === 'APPROVED') return { visitor, nextAction: 'CHECK_IN' };
+    if (visitor.status === 'CHECKED_IN') return { visitor, nextAction: 'CHECK_OUT' };
+    return { visitor, nextAction: null, reason: `This pass cannot be used (status: ${visitor.status}).` };
+  },
+
   async checkInVisitor(actor: PublicUser, visitorId: string, method: CheckInMethod = 'MANUAL'): Promise<VisitorRecord> {
     requirePermission(actor, 'visitor:checkin_checkout');
     const db = await getDb();

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -15,6 +15,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { QRPassModal } from '../components/QRPassModal';
+import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { getTodayIsoDate } from '../security/dataPrivacy';
 import { hubService } from '../services/hubService';
@@ -51,7 +52,13 @@ export const VisitorCheckInScreen: React.FC = () => {
   const [createdVisitor, setCreatedVisitor] = useState<VisitorRecord | null>(null);
 
   const [permission, requestPermission] = useCameraPermissions();
-  const [scanLock, setScanLock] = useState(false);
+  const scanLock = useRef(false);
+  const [scanned, setScanned] = useState<{
+    visitor: VisitorRecord;
+    nextAction: 'CHECK_IN' | 'CHECK_OUT' | null;
+    reason?: string;
+  } | null>(null);
+  const [processing, setProcessing] = useState(false);
   const [manualQr, setManualQr] = useState('');
   const [quickPasses, setQuickPasses] = useState<VisitorRecord[]>([]);
 
@@ -91,21 +98,50 @@ export const VisitorCheckInScreen: React.FC = () => {
     }
   };
 
+  // Step 1: scanning only LOOKS UP the visitor. Nothing is checked in/out yet.
   const handleQr = async (payload: string) => {
-    if (!user || scanLock) return;
-    setScanLock(true);
+    if (!user || scanLock.current) return;
+    scanLock.current = true;
     try {
-      const res = await hubService.processQrScan(user, payload);
+      const res = await hubService.lookupVisitorByQr(user, payload);
       setManualQr('');
+      setScanned(res);
+    } catch (err) {
+      const unlock = () => {
+        scanLock.current = false;
+      };
+      Alert.alert('QR Error', (err as Error).message, [{ text: 'OK', onPress: unlock }], {
+        onDismiss: unlock,
+      });
+    }
+  };
+
+  const resetScan = () => {
+    setScanned(null);
+    scanLock.current = false;
+  };
+
+  // Step 2: the receptionist taps Check In or Check Out.
+  const confirmAction = async () => {
+    if (!user || !scanned || !scanned.nextAction) return;
+    setProcessing(true);
+    try {
+      const { visitor, nextAction } = scanned;
+      if (nextAction === 'CHECK_IN') {
+        await hubService.checkInVisitor(user, visitor.id, 'QR_CODE');
+      } else {
+        await hubService.checkOutVisitor(user, visitor.id, 'QR_CODE');
+      }
       Alert.alert(
-        res.action === 'CHECKED_IN' ? 'QR Check-In Success' : 'QR Time-Out Success',
-        `${res.visitor.fullName} (${res.visitor.badgeCode})`
+        nextAction === 'CHECK_IN' ? 'Checked In' : 'Checked Out',
+        `${visitor.fullName} (${visitor.badgeCode})`
       );
       await loadQrPasses();
     } catch (err) {
-      Alert.alert('QR Error', (err as Error).message);
+      Alert.alert('Error', (err as Error).message);
     } finally {
-      setTimeout(() => setScanLock(false), 1200);
+      setProcessing(false);
+      resetScan();
     }
   };
 
@@ -172,7 +208,43 @@ export const VisitorCheckInScreen: React.FC = () => {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.card}>
-            {permission?.granted ? (
+            {scanned ? (
+              <View style={styles.confirmBox}>
+                <View style={styles.confirmTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.confirmName}>{scanned.visitor.fullName}</Text>
+                    <Text style={styles.confirmMeta}>
+                      {scanned.visitor.badgeCode} • {scanned.visitor.department}
+                    </Text>
+                  </View>
+                  <StatusBadge status={scanned.visitor.status} />
+                </View>
+                <Text style={styles.confirmMeta}>Host: {scanned.visitor.hostEmployee}</Text>
+                <Text style={styles.confirmMeta}>Purpose: {scanned.visitor.purpose}</Text>
+
+                {scanned.nextAction ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.submitBtn,
+                      { backgroundColor: scanned.nextAction === 'CHECK_IN' ? Colors.success : Colors.danger },
+                      processing && { opacity: 0.6 },
+                    ]}
+                    onPress={() => void confirmAction()}
+                    disabled={processing}
+                  >
+                    <Text style={styles.submitText}>
+                      {scanned.nextAction === 'CHECK_IN' ? 'Check In' : 'Check Out'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.confirmWarn}>{scanned.reason}</Text>
+                )}
+
+                <TouchableOpacity style={styles.cancelBtn} onPress={resetScan} disabled={processing}>
+                  <Text style={styles.cancelText}>Cancel / Scan Another</Text>
+                </TouchableOpacity>
+              </View>
+            ) : permission?.granted ? (
               <View style={styles.camWrap}>
                 <CameraView
                   style={{ flex: 1 }}
@@ -244,6 +316,13 @@ const styles = StyleSheet.create({
   switchLbl: { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
   submitBtn: { marginTop: Spacing.md, backgroundColor: Colors.primary, paddingVertical: 12, borderRadius: Radius.sm, alignItems: 'center' },
   submitText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  confirmBox: { padding: Spacing.md, backgroundColor: Colors.surfaceMuted, borderRadius: Radius.md, marginBottom: Spacing.md },
+  confirmTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.xs },
+  confirmName: { fontSize: 17, fontWeight: '800', color: Colors.textPrimary },
+  confirmMeta: { fontSize: 12, color: Colors.textSecondary, marginTop: 3 },
+  confirmWarn: { fontSize: 13, fontWeight: '700', color: Colors.danger, marginTop: Spacing.md },
+  cancelBtn: { marginTop: Spacing.sm, paddingVertical: 10, alignItems: 'center', borderRadius: Radius.sm, backgroundColor: Colors.neutralSoft },
+  cancelText: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
   camWrap: { height: 210, borderRadius: Radius.md, overflow: 'hidden', marginBottom: Spacing.md },
   permBox: { alignItems: 'center', padding: Spacing.lg, backgroundColor: Colors.surfaceMuted, borderRadius: Radius.md, marginBottom: Spacing.md },
   permText: { fontSize: 12, color: Colors.textSecondary, marginVertical: Spacing.sm, textAlign: 'center' },
