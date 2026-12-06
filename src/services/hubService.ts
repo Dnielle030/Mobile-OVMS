@@ -1,34 +1,19 @@
-import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
-import {
+﻿import {
   ActivityLog,
-  AttendanceRecord,
   AuditAction,
   AuthSession,
-  BookItem,
-  BookRecommendation,
-  BookReview,
   CheckInMethod,
   DepartmentName,
-  Genre,
   LeaveApplication,
   PublicUser,
-  ReadingListEntry,
-  ReadingShelf,
   ReportPeriod,
   RetentionPolicy,
-  ReviewerProfile,
-  ScheduleItem,
-  ScheduleNotification,
-  ShortVideoReel,
+  StudentVisitPref,
   SystemUser,
-  TaskAssignment,
-  TaskStatus,
   UserRole,
   VisitStatus,
   VisitorRecord,
   VisitorReport,
-  WeekDay,
 } from '../types';
 import {
   createId,
@@ -52,7 +37,7 @@ import {
 import { buildInitialDatabase, UnifiedDatabase } from './seedData';
 import { readJsonItem, writeJsonItem } from './storage';
 
-const DB_KEY = 'campus_hub_unified_db_v1';
+const DB_KEY = 'campus_hub_ovms_db_v2';
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 8;
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MS = 1000 * 60 * 2;
@@ -77,7 +62,8 @@ async function getDb(): Promise<UnifiedDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const existing = await readJsonItem<UnifiedDatabase>(DB_KEY);
-      if (existing && Array.isArray(existing.users) && Array.isArray(existing.schedules)) {
+      if (existing && Array.isArray(existing.users) && Array.isArray(existing.visitors)) {
+        if (!existing.studentVisitPrefs) existing.studentVisitPrefs = {};
         return existing;
       }
       const seeded = await buildInitialDatabase();
@@ -111,20 +97,6 @@ function appendAudit(
     targetId,
     summary,
   });
-}
-
-async function triggerLocalAlert(title: string, body: string): Promise<void> {
-  if (Platform.OS === 'web') return;
-  try {
-    const perms = await Notifications.getPermissionsAsync();
-    if (perms.status !== 'granted') await Notifications.requestPermissionsAsync();
-    await Notifications.scheduleNotificationAsync({
-      content: { title, body },
-      trigger: null,
-    });
-  } catch {
-    // Graceful fallback inside Expo Go
-  }
 }
 
 export const hubService = {
@@ -322,15 +294,72 @@ export const hubService = {
     }
     const db = await getDb();
     const record = db.visitors.find((v) => v.id === verified.visitorId);
-    if (!record) throw new Error('QR pass does not match any visitor.');
+    if (record) {
+      if (record.status === 'APPROVED') {
+        return { visitor: await this.checkInVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_IN' };
+      }
+      if (record.status === 'CHECKED_IN') {
+        return { visitor: await this.checkOutVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_OUT' };
+      }
+      throw new Error(`QR pass cannot be used because status is ${record.status}.`);
+    }
 
-    if (record.status === 'APPROVED') {
-      return { visitor: await this.checkInVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_IN' };
+    // Integrated Student QR Pass support
+    const student = db.users.find((u) => u.id === verified.visitorId && u.role === 'STUDENT');
+    if (!student) throw new Error('QR pass does not match any visitor or student.');
+    if (!student.isActive) throw new Error('Student account is deactivated.');
+
+    const activeStudentVisit = db.visitors.find(
+      (v) => v.studentUserId === student.id && v.status === 'CHECKED_IN'
+    );
+    if (activeStudentVisit) {
+      return {
+        visitor: await this.checkOutVisitor(actor, activeStudentVisit.id, 'QR_CODE'),
+        action: 'CHECKED_OUT',
+      };
     }
-    if (record.status === 'CHECKED_IN') {
-      return { visitor: await this.checkOutVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_OUT' };
-    }
-    throw new Error(`QR pass cannot be used because status is ${record.status}.`);
+
+    const pref = db.studentVisitPrefs?.[student.id] ?? {
+      purpose: 'Student Office Visit',
+      hostEmployee: 'Office Staff',
+      department: student.department,
+    };
+    const nowIso = new Date().toISOString();
+    const visitId = createId('vis');
+    const badgeCode = `STU-${new Date().getFullYear()}-${1001 + db.visitors.length}`;
+    const studentVisit: VisitorRecord = {
+      id: visitId,
+      badgeCode,
+      fullName: student.fullName,
+      contactNumber: '09170000000',
+      companyOrAddress: student.section ? `${student.department} (${student.section})` : student.department,
+      purpose: pref.purpose,
+      hostEmployee: pref.hostEmployee,
+      department: pref.department,
+      arrivalDate: getTodayIsoDate(),
+      timeIn: nowIso,
+      timeOut: null,
+      status: 'CHECKED_IN',
+      checkInMethod: 'QR_CODE',
+      qrPayload: qrPayload.trim(),
+      studentUserId: student.id,
+      registeredByUserId: actor.id,
+      registeredByName: actor.fullName,
+      notes: 'Integrated Student QR Pass',
+      updatedAt: nowIso,
+    };
+
+    db.visitors.unshift(studentVisit);
+    appendAudit(
+      db,
+      actor,
+      'VISITOR_QR_SCANNED',
+      'VISITOR',
+      `Student QR check-in for ${student.fullName} (${badgeCode} -> ${pref.department}).`,
+      studentVisit.id
+    );
+    await saveDb(db);
+    return { visitor: studentVisit, action: 'CHECKED_IN' };
   },
 
   async editVisitorRecord(actor: PublicUser, visitorId: string, updates: VisitorFormInput, reason: string): Promise<VisitorRecord> {
@@ -579,400 +608,77 @@ export const hubService = {
     return record;
   },
 
-  /* ==================== 2. BOOK REVIEWS & SOCIAL READING ==================== */
-  async getBookHubData(actor: PublicUser): Promise<{
-    books: BookItem[];
-    reviews: BookReview[];
-    reels: ShortVideoReel[];
-    reviewers: ReviewerProfile[];
-    readingList: ReadingListEntry[];
-    followingIds: string[];
-    preferredGenres: Genre[];
-    recommendations: BookRecommendation[];
+  /* ==================== INTEGRATED STUDENT QR PASS ==================== */
+  async getStudentQrPassData(actor: PublicUser): Promise<{
+    badgeCode: string;
+    qrPayload: string;
+    activeVisit: VisitorRecord | null;
+    recentVisits: VisitorRecord[];
+    visitPref: StudentVisitPref;
   }> {
-    requirePermission(actor, 'book:browse');
+    requirePermission(actor, 'student:qr_pass');
     const db = await getDb();
-    const followingIds = db.followingByUser[actor.id] ?? [];
-    const preferredGenres = db.preferredGenresByUser[actor.id] ?? ['Security & Tech', 'Sci-Fi'];
-    const myShelves = db.readingList.filter((e) => e.userId === actor.id);
-
-    const shelfMap = new Map(myShelves.map((e) => [e.bookId, e.shelf]));
-    const genreSet = new Set(preferredGenres);
-    const followSet = new Set(followingIds);
-
-    const recommendations = db.books
-      .filter((b) => shelfMap.get(b.id) !== 'COMPLETED')
-      .map((book) => {
-        const matches = db.reviews.filter((r) => r.bookId === book.id);
-        const avgRating =
-          matches.length > 0
-            ? Number((matches.reduce((s, r) => s + r.rating, 0) / matches.length).toFixed(1))
-            : 4.5;
-        const genreMatch = genreSet.has(book.genre);
-        const followedLiked = matches.some((r) => followSet.has(r.reviewerId) && r.rating >= 4);
-        const score = (genreMatch ? 3 : 0) + (followedLiked ? 2 : 0) + avgRating;
-        const reason =
-          genreMatch && followedLiked
-            ? `Matches ${book.genre} & followed reviewers`
-            : genreMatch
-            ? `Matches your ${book.genre} interest`
-            : followedLiked
-            ? 'Recommended by creators you follow'
-            : `Top rated (${avgRating}★)`;
-        return { book, avgRating, reviewCount: matches.length, reason, score };
-      })
-      .sort((a, b) => b.score - a.score)
-      .map(({ score: _s, ...rest }) => rest);
-
-    return {
-      books: db.books,
-      reviews: db.reviews,
-      reels: db.reels,
-      reviewers: db.reviewers,
-      readingList: myShelves,
-      followingIds,
-      preferredGenres,
-      recommendations,
-    };
-  },
-
-  async saveBookReview(
-    actor: PublicUser,
-    input: { reviewId?: string; bookId: string; rating: number; comment: string }
-  ): Promise<void> {
-    requirePermission(actor, 'book:review');
-    const comment = assertSafeText(input.comment, 'Book review');
-    if (comment.length < 4) throw new ValidationError('Write at least 4 characters for your review.');
-    const rating = Math.max(1, Math.min(5, Math.round(input.rating)));
-    const db = await getDb();
-
-    if (input.reviewId) {
-      const existing = db.reviews.find((r) => r.id === input.reviewId);
-      if (!existing) throw new Error('Review not found.');
-      if (existing.reviewerId !== actor.id && actor.role !== 'ADMIN') {
-        throw new Error('You can only edit your own book reviews.');
-      }
-      existing.rating = rating;
-      existing.comment = comment;
-      existing.updatedAt = 'Edited just now';
-      appendAudit(db, actor, 'BOOK_REVIEW_EDITED', 'BOOK', `Edited book review ${existing.id}.`, existing.id);
-    } else {
-      const created: BookReview = {
-        id: createId('br'),
-        bookId: input.bookId,
-        reviewerId: actor.id,
-        reviewerName: actor.fullName,
-        reviewerHandle: `@${actor.username}`,
-        rating,
-        comment,
-        likesCount: 0,
-        likedByIds: [],
-        createdAt: 'Just now',
-      };
-      db.reviews.unshift(created);
-      appendAudit(db, actor, 'BOOK_REVIEW_CREATED', 'BOOK', `Posted ${rating}★ review on book ${input.bookId}.`, created.id);
-    }
-    await saveDb(db);
-  },
-
-  async toggleReviewLike(actor: PublicUser, reviewId: string): Promise<void> {
-    requirePermission(actor, 'book:social');
-    const db = await getDb();
-    const rev = db.reviews.find((r) => r.id === reviewId);
-    if (!rev) return;
-    const liked = rev.likedByIds.includes(actor.id);
-    rev.likedByIds = liked
-      ? rev.likedByIds.filter((id) => id !== actor.id)
-      : [...rev.likedByIds, actor.id];
-    rev.likesCount = Math.max(0, rev.likesCount + (liked ? -1 : 1));
-    await saveDb(db);
-  },
-
-  async toggleReelLike(actor: PublicUser, reelId: string): Promise<void> {
-    requirePermission(actor, 'book:social');
-    const db = await getDb();
-    const reel = db.reels.find((r) => r.id === reelId);
-    if (!reel) return;
-    const liked = reel.likedByIds.includes(actor.id);
-    reel.likedByIds = liked
-      ? reel.likedByIds.filter((id) => id !== actor.id)
-      : [...reel.likedByIds, actor.id];
-    reel.likesCount = Math.max(0, reel.likesCount + (liked ? -1 : 1));
-    await saveDb(db);
-  },
-
-  async addReelComment(actor: PublicUser, reelId: string, text: string): Promise<void> {
-    requirePermission(actor, 'book:social');
-    const clean = assertSafeText(text, 'Comment');
-    if (!clean) throw new ValidationError('Comment cannot be empty.');
-    const db = await getDb();
-    const reel = db.reels.find((r) => r.id === reelId);
-    if (!reel) return;
-    reel.comments.unshift({
-      id: createId('rc'),
-      authorName: actor.fullName,
-      authorHandle: `@${actor.username}`,
-      text: clean,
-      createdAt: 'Just now',
-    });
-    await saveDb(db);
-  },
-
-  async toggleFollowReviewer(actor: PublicUser, reviewerId: string): Promise<void> {
-    requirePermission(actor, 'book:social');
-    const db = await getDb();
-    const current = db.followingByUser[actor.id] ?? [];
-    const isFollowing = current.includes(reviewerId);
-    db.followingByUser[actor.id] = isFollowing
-      ? current.filter((id) => id !== reviewerId)
-      : [...current, reviewerId];
-    const reviewer = db.reviewers.find((r) => r.id === reviewerId);
-    if (reviewer) {
-      reviewer.followersCount += isFollowing ? -1 : 1;
-    }
-    await saveDb(db);
-  },
-
-  async togglePreferredGenre(actor: PublicUser, genre: Genre): Promise<void> {
-    requirePermission(actor, 'book:browse');
-    const db = await getDb();
-    const current = db.preferredGenresByUser[actor.id] ?? [];
-    db.preferredGenresByUser[actor.id] = current.includes(genre)
-      ? current.filter((g) => g !== genre)
-      : [...current, genre];
-    await saveDb(db);
-  },
-
-  async updateReadingProgress(
-    actor: PublicUser,
-    bookId: string,
-    options: { shelf?: ReadingShelf; pagesRead?: number }
-  ): Promise<void> {
-    requirePermission(actor, 'book:browse');
-    const db = await getDb();
-    const book = db.books.find((b) => b.id === bookId);
-    if (!book) return;
-    const idx = db.readingList.findIndex((e) => e.userId === actor.id && e.bookId === bookId);
-    const existing = idx >= 0 ? db.readingList[idx] : undefined;
-
-    let pagesRead = options.pagesRead ?? existing?.pagesRead ?? 0;
-    let shelf: ReadingShelf = options.shelf ?? existing?.shelf ?? 'READING';
-    if (options.shelf === 'COMPLETED') pagesRead = book.totalPages;
-    if (options.shelf === 'WANT_TO_READ') pagesRead = 0;
-    pagesRead = Math.max(0, Math.min(book.totalPages, pagesRead));
-    if (options.pagesRead !== undefined) {
-      shelf = pagesRead >= book.totalPages ? 'COMPLETED' : pagesRead > 0 ? 'READING' : 'WANT_TO_READ';
-    }
-
-    const entry: ReadingListEntry = {
-      userId: actor.id,
-      bookId,
-      shelf,
-      pagesRead,
-      updatedAt: 'Just now',
-    };
-    if (idx >= 0) db.readingList[idx] = entry;
-    else db.readingList.unshift(entry);
-    await saveDb(db);
-  },
-
-  /* ==================== 3. STUDENT SCHEDULE, TASKS & ATTENDANCE ==================== */
-  async getCampusData(actor: PublicUser): Promise<{
-    schedules: ScheduleItem[];
-    tasks: TaskAssignment[];
-    attendance: AttendanceRecord[];
-    notifications: ScheduleNotification[];
-    students: PublicUser[];
-  }> {
-    requirePermission(actor, 'campus:view_schedule');
-    const db = await getDb();
-    const isAdmin = actor.role === 'ADMIN';
-    return {
-      schedules: db.schedules,
-      tasks: isAdmin ? db.tasks : db.tasks.filter((t) => t.assignedToUserId === actor.id),
-      attendance: isAdmin
-        ? db.attendance
-        : db.attendance.filter((a) => a.studentUserId === actor.id),
-      notifications: db.notifications.filter(
-        (n) => n.recipientUserId === 'ALL' || n.recipientUserId === actor.id
-      ),
-      students: db.users.filter((u) => u.role === 'STUDENT').map(toPublicUser),
-    };
-  },
-
-  async recordStudentTimeIn(actor: PublicUser, schedule: ScheduleItem): Promise<void> {
-    requirePermission(actor, 'campus:attendance_self');
-    const db = await getDb();
-    const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const rec: AttendanceRecord = {
-      id: createId('att'),
-      studentUserId: actor.id,
-      studentName: actor.fullName,
+    const badgeCode = `STU-${new Date().getFullYear()}-${actor.id.slice(-4).toUpperCase()}`;
+    const qrPayload = await signQrPayload(actor.id, badgeCode);
+    const myVisits = db.visitors.filter((v) => v.studentUserId === actor.id);
+    const activeVisit = myVisits.find((v) => v.status === 'CHECKED_IN') ?? null;
+    const visitPref = db.studentVisitPrefs?.[actor.id] ?? {
+      purpose: 'Office Consultation',
+      hostEmployee: 'Office Staff',
       department: actor.department,
-      date: getTodayIsoDate(),
-      courseCode: schedule.courseCode,
-      courseTitle: schedule.courseTitle,
-      timeIn: timeLabel,
-      timeOut: null,
-      status: 'PRESENT',
     };
-    db.attendance.unshift(rec);
-    db.notifications.unshift({
-      id: createId('not'),
-      recipientUserId: actor.id,
-      title: `Time-In: ${schedule.courseCode}`,
-      body: `Recorded attendance at ${timeLabel} (${schedule.room}).`,
-      category: 'ATTENDANCE',
-      isReadByIds: [],
-      createdAt: timeLabel,
-    });
-    appendAudit(db, actor, 'ATTENDANCE_RECORDED', 'CAMPUS', `${actor.fullName} timed in for ${schedule.courseCode}.`, rec.id);
-    await saveDb(db);
+    return {
+      badgeCode,
+      qrPayload,
+      activeVisit,
+      recentVisits: myVisits.slice(0, 15),
+      visitPref,
+    };
   },
 
-  async recordStudentTimeOut(actor: PublicUser, attendanceId: string): Promise<void> {
-    requirePermission(actor, 'campus:attendance_self');
-    const db = await getDb();
-    const rec = db.attendance.find((a) => a.id === attendanceId && a.studentUserId === actor.id);
-    if (!rec || rec.timeOut) return;
-    rec.timeOut = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    rec.status = 'COMPLETED';
-    await saveDb(db);
-  },
-
-  async updateTaskStatus(actor: PublicUser, taskId: string, status: TaskStatus): Promise<void> {
-    const db = await getDb();
-    const task = db.tasks.find((t) => t.id === taskId);
-    if (!task) return;
-    if (actor.role !== 'ADMIN' && task.assignedToUserId !== actor.id) {
-      throw new Error('Cannot update another student task.');
+  async updateStudentVisitPref(actor: PublicUser, pref: StudentVisitPref): Promise<StudentVisitPref> {
+    requirePermission(actor, 'student:qr_pass');
+    const purpose = assertSafeText(pref.purpose, 'Purpose of visit');
+    const hostEmployee = assertSafeText(pref.hostEmployee, 'Staff / Faculty to visit');
+    if (purpose.length < 3 || purpose.length > 160) {
+      throw new ValidationError('Purpose of visit must be 3 to 160 characters.');
     }
-    task.status = status;
-    appendAudit(db, actor, 'TASK_UPDATED', 'CAMPUS', `Updated task "${task.title}" to ${status}.`, task.id);
-    await saveDb(db);
-  },
-
-  async assignTask(
-    actor: PublicUser,
-    input: {
-      title: string;
-      description: string;
-      assignedToUserId: string;
-      dueDate: string;
-      priority: TaskAssignment['priority'];
+    if (hostEmployee.length < 2 || hostEmployee.length > 80) {
+      throw new ValidationError('Staff / Faculty name must be 2 to 80 characters.');
     }
-  ): Promise<void> {
-    requirePermission(actor, 'campus:manage_tasks');
-    const title = assertSafeText(input.title, 'Task title');
-    const description = assertSafeText(input.description, 'Task description');
-    if (title.length < 3) throw new ValidationError('Task title must be at least 3 characters.');
     const db = await getDb();
-    const student = db.users.find((u) => u.id === input.assignedToUserId);
-    if (!student) throw new Error('Student not found.');
-
-    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const newTask: TaskAssignment = {
-      id: createId('tsk'),
-      title,
-      description: description || 'Assigned by administrator.',
-      assignedToUserId: student.id,
-      assignedToName: student.fullName,
-      assignedByName: actor.fullName,
-      department: student.department,
-      dueDate: input.dueDate || getTodayIsoDate(),
-      priority: input.priority,
-      status: 'PENDING',
-      createdAt: `Today ${nowTime}`,
+    if (!db.studentVisitPrefs) db.studentVisitPrefs = {};
+    const next: StudentVisitPref = {
+      purpose,
+      hostEmployee,
+      department: pref.department,
     };
-    db.tasks.unshift(newTask);
-    const notif: ScheduleNotification = {
-      id: createId('not'),
-      recipientUserId: student.id,
-      title: `Task Assigned: ${title}`,
-      body: `${actor.fullName} assigned a ${input.priority} priority task due ${newTask.dueDate}.`,
-      category: 'TASK',
-      isReadByIds: [],
-      createdAt: nowTime,
-    };
-    db.notifications.unshift(notif);
-    appendAudit(db, actor, 'TASK_ASSIGNED', 'CAMPUS', `Assigned "${title}" to ${student.fullName}.`, newTask.id);
+    db.studentVisitPrefs[actor.id] = next;
     await saveDb(db);
-    await triggerLocalAlert(notif.title, notif.body);
+    return next;
   },
 
-  async addScheduleSlot(
-    actor: PublicUser,
-    input: {
-      courseCode: string;
-      courseTitle: string;
-      sessionType: 'LEC' | 'LAB';
-      day: WeekDay;
-      startTime: string;
-      endTime: string;
-      room: string;
-      instructor: string;
-      department: DepartmentName;
-    }
-  ): Promise<void> {
-    requirePermission(actor, 'campus:manage_schedule');
-    const courseCode = assertSafeText(input.courseCode, 'Course code').toUpperCase();
-    const courseTitle = assertSafeText(input.courseTitle, 'Course title');
-    if (!courseCode || !courseTitle) throw new ValidationError('Course code and title are required.');
+  async getStudentQuickPasses(actor: PublicUser): Promise<
+    Array<{ id: string; fullName: string; badgeCode: string; department: DepartmentName; qrPayload: string; isCheckedIn: boolean }>
+  > {
+    requirePermission(actor, 'visitor:checkin_checkout');
     const db = await getDb();
-    const item: ScheduleItem = {
-      id: createId('sch'),
-      courseCode,
-      courseTitle,
-      sessionType: input.sessionType,
-      day: input.day,
-      startTime: sanitizeText(input.startTime) || '9:00 AM',
-      endTime: sanitizeText(input.endTime) || '11:00 AM',
-      room: sanitizeText(input.room) || 'Async',
-      instructor: sanitizeText(input.instructor) || actor.fullName,
-      section: 'BSIT 3-6',
-      department: input.department,
-    };
-    db.schedules.unshift(item);
-    const notif: ScheduleNotification = {
-      id: createId('not'),
-      recipientUserId: 'ALL',
-      title: `Schedule Added: ${item.courseCode} (${item.sessionType})`,
-      body: `${item.day} ${item.startTime}–${item.endTime} • ${item.room} • ${item.instructor}`,
-      category: 'SCHEDULE',
-      isReadByIds: [],
-      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-    db.notifications.unshift(notif);
-    appendAudit(db, actor, 'SCHEDULE_ADDED', 'CAMPUS', `Added ${item.courseCode} on ${item.day}.`, item.id);
-    await saveDb(db);
-    await triggerLocalAlert(notif.title, notif.body);
-  },
-
-  async sendScheduleReminder(actor: PublicUser, item: ScheduleItem): Promise<void> {
-    requirePermission(actor, 'campus:view_schedule');
-    const db = await getDb();
-    const title = `Reminder: ${item.courseCode} (${item.sessionType})`;
-    const body = `${item.day} ${item.startTime}–${item.endTime} • ${item.room} • ${item.instructor}`;
-    db.notifications.unshift({
-      id: createId('not'),
-      recipientUserId: actor.id,
-      title,
-      body,
-      category: 'SCHEDULE',
-      isReadByIds: [],
-      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    });
-    await saveDb(db);
-    await triggerLocalAlert(title, body);
-  },
-
-  async markNotificationsRead(actor: PublicUser): Promise<void> {
-    const db = await getDb();
-    for (const n of db.notifications) {
-      if ((n.recipientUserId === 'ALL' || n.recipientUserId === actor.id) && !n.isReadByIds.includes(actor.id)) {
-        n.isReadByIds.push(actor.id);
-      }
-    }
-    await saveDb(db);
+    const students = db.users.filter((u) => u.role === 'STUDENT' && u.isActive);
+    return Promise.all(
+      students.map(async (s) => {
+        const badgeCode = `STU-${new Date().getFullYear()}-${s.id.slice(-4).toUpperCase()}`;
+        const qrPayload = await signQrPayload(s.id, badgeCode);
+        const isCheckedIn = db.visitors.some((v) => v.studentUserId === s.id && v.status === 'CHECKED_IN');
+        return {
+          id: s.id,
+          fullName: s.fullName,
+          badgeCode,
+          department: s.department,
+          qrPayload,
+          isCheckedIn,
+        };
+      })
+    );
   },
 };
+

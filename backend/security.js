@@ -12,24 +12,13 @@ const ROLE_PERMISSIONS = {
     'visitor:edit',
     'approval:decide',
     'audit:view',
-    'book:browse',
-    'book:review',
-    'campus:manage_tasks',
-    'campus:manage_schedule',
   ]),
   RECEPTIONIST: new Set([
     'visitor:register',
     'visitor:checkin_checkout',
     'visitor:view_logs',
-    'book:browse',
-    'book:review',
   ]),
-  STUDENT: new Set([
-    'book:browse',
-    'book:review',
-    'campus:view_schedule',
-    'campus:attendance_self',
-  ]),
+  STUDENT: new Set(['student:qr_pass']),
 };
 
 function hashPassword(password) {

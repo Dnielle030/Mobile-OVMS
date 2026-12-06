@@ -18,13 +18,6 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     'report:generate',
     'staff:manage',
     'audit:view',
-    'book:browse',
-    'book:review',
-    'book:social',
-    'campus:view_schedule',
-    'campus:manage_tasks',
-    'campus:manage_schedule',
-    'campus:admin_dashboard',
   ]),
   RECEPTIONIST: new Set<Permission>([
     'visitor:register',
@@ -32,17 +25,8 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
     'visitor:view_current',
     'visitor:view_logs',
     'approval:view',
-    'book:browse',
-    'book:review',
-    'book:social',
   ]),
-  STUDENT: new Set<Permission>([
-    'book:browse',
-    'book:review',
-    'book:social',
-    'campus:view_schedule',
-    'campus:attendance_self',
-  ]),
+  STUDENT: new Set<Permission>(['student:qr_pass']),
 };
 
 export class AuthorizationError extends Error {

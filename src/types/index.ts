@@ -13,14 +13,7 @@ export type Permission =
   | 'report:generate'
   | 'staff:manage'
   | 'audit:view'
-  | 'book:browse'
-  | 'book:review'
-  | 'book:social'
-  | 'campus:view_schedule'
-  | 'campus:attendance_self'
-  | 'campus:manage_tasks'
-  | 'campus:manage_schedule'
-  | 'campus:admin_dashboard';
+  | 'student:qr_pass';
 
 export type DepartmentName =
   | 'DIT'
@@ -81,6 +74,7 @@ export interface VisitorRecord {
   status: VisitStatus;
   checkInMethod: CheckInMethod;
   qrPayload: string;
+  studentUserId?: string;
   registeredByUserId: string;
   registeredByName: string;
   approvedByUserId?: string;
@@ -170,136 +164,8 @@ export interface RetentionPolicy {
   lastArchivedCount?: number;
 }
 
-/* ==================== 2. BOOK REVIEWS & SOCIAL READING ==================== */
-export type Genre = 'Sci-Fi' | 'Security & Tech' | 'Engineering' | 'Mystery' | 'Productivity';
-export type ReadingShelf = 'WANT_TO_READ' | 'READING' | 'COMPLETED';
-
-export interface ReviewerProfile {
-  id: string;
-  name: string;
-  handle: string;
+export interface StudentVisitPref {
+  purpose: string;
+  hostEmployee: string;
   department: DepartmentName;
-  bio: string;
-  followersCount: number;
-  avatarColor: string;
-}
-
-export interface BookItem {
-  id: string;
-  title: string;
-  author: string;
-  genre: Genre;
-  totalPages: number;
-  coverColor: string;
-  synopsis: string;
-}
-
-export interface BookReview {
-  id: string;
-  bookId: string;
-  reviewerId: string;
-  reviewerName: string;
-  reviewerHandle: string;
-  rating: number;
-  comment: string;
-  likesCount: number;
-  likedByIds: string[];
-  createdAt: string;
-  updatedAt?: string;
-}
-
-export interface ReelComment {
-  id: string;
-  authorName: string;
-  authorHandle: string;
-  text: string;
-  createdAt: string;
-}
-
-export interface ShortVideoReel {
-  id: string;
-  bookId: string;
-  bookTitle: string;
-  creatorId: string;
-  creatorName: string;
-  creatorHandle: string;
-  durationSec: number;
-  hookTitle: string;
-  caption: string;
-  backdropColor: string;
-  rating: number;
-  likesCount: number;
-  likedByIds: string[];
-  comments: ReelComment[];
-}
-
-export interface ReadingListEntry {
-  userId: string;
-  bookId: string;
-  shelf: ReadingShelf;
-  pagesRead: number;
-  updatedAt: string;
-}
-
-export interface BookRecommendation {
-  book: BookItem;
-  avgRating: number;
-  reviewCount: number;
-  reason: string;
-}
-
-/* ==================== 3. STUDENT SCHEDULE, TASKS & ATTENDANCE ==================== */
-export type WeekDay = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
-
-export interface ScheduleItem {
-  id: string;
-  courseCode: string;
-  courseTitle: string;
-  sessionType: 'LEC' | 'LAB';
-  day: WeekDay;
-  startTime: string;
-  endTime: string;
-  room: string;
-  instructor: string;
-  section: string;
-  department: DepartmentName;
-}
-
-export type TaskStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
-
-export interface TaskAssignment {
-  id: string;
-  title: string;
-  description: string;
-  assignedToUserId: string;
-  assignedToName: string;
-  assignedByName: string;
-  department: DepartmentName;
-  dueDate: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH';
-  status: TaskStatus;
-  createdAt: string;
-}
-
-export interface AttendanceRecord {
-  id: string;
-  studentUserId: string;
-  studentName: string;
-  department: DepartmentName;
-  date: string;
-  courseCode: string;
-  courseTitle: string;
-  timeIn: string;
-  timeOut: string | null;
-  status: 'PRESENT' | 'LATE' | 'COMPLETED';
-}
-
-export interface ScheduleNotification {
-  id: string;
-  recipientUserId: string; // 'ALL' or userId
-  title: string;
-  body: string;
-  category: 'SCHEDULE' | 'TASK' | 'ATTENDANCE';
-  isReadByIds: string[];
-  createdAt: string;
 }

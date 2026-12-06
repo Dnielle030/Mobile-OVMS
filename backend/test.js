@@ -24,7 +24,7 @@ assert.equal(verifySessionToken(`${token}x`), null);
 assert.equal(hasPermission('ADMIN', 'visitor:edit'), true);
 assert.equal(hasPermission('RECEPTIONIST', 'visitor:edit'), false);
 assert.equal(hasPermission('STUDENT', 'visitor:view_logs'), false);
-assert.equal(hasPermission('STUDENT', 'campus:view_schedule'), true);
+assert.equal(hasPermission('STUDENT', 'student:qr_pass'), true);
 
 const qr = signQrPayload('vis_1001', 'V-2026-1001');
 assert.equal(verifyQrPayload(qr).valid, true);

@@ -1,18 +1,16 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { LeaveStatus, TaskStatus, VisitStatus } from '../types';
+import { LeaveStatus, VisitStatus } from '../types';
 import { Colors, Radius, Spacing } from '../theme/tokens';
 
-type AnyStatus = VisitStatus | LeaveStatus | TaskStatus;
+type AnyStatus = VisitStatus | LeaveStatus;
 
 const MAP: Record<AnyStatus, { bg: string; text: string; label: string }> = {
   CHECKED_IN: { bg: Colors.successSoft, text: Colors.success, label: 'INSIDE' },
   CHECKED_OUT: { bg: Colors.neutralSoft, text: Colors.textSecondary, label: 'CHECKED OUT' },
   PENDING_APPROVAL: { bg: Colors.warningSoft, text: Colors.warning, label: 'PENDING' },
   PENDING: { bg: Colors.warningSoft, text: Colors.warning, label: 'PENDING' },
-  IN_PROGRESS: { bg: Colors.primarySoft, text: Colors.primary, label: 'IN PROGRESS' },
   APPROVED: { bg: Colors.primarySoft, text: Colors.primary, label: 'APPROVED' },
-  COMPLETED: { bg: Colors.successSoft, text: Colors.success, label: 'COMPLETED' },
   REJECTED: { bg: Colors.dangerSoft, text: Colors.danger, label: 'REJECTED' },
   ARCHIVED: { bg: '#E2E8F0', text: '#475569', label: 'ARCHIVED' },
 };

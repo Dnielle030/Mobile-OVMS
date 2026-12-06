@@ -23,29 +23,14 @@ export const AdminOverviewScreen: React.FC = () => {
   const { user } = useAuth();
   const [period, setPeriod] = useState<ReportPeriod>('DAILY');
   const [report, setReport] = useState<VisitorReport | null>(null);
-  const [campusSummary, setCampusSummary] = useState({
-    schedules: 0,
-    openTasks: 0,
-    activePresent: 0,
-    students: 0,
-  });
   const [refreshing, setRefreshing] = useState(false);
 
   const loadOverview = useCallback(
     async (p: ReportPeriod) => {
       if (!user) return;
       try {
-        const [rep, campus] = await Promise.all([
-          hubService.generateReport(user, p),
-          hubService.getCampusData(user),
-        ]);
+        const rep = await hubService.generateReport(user, p);
         setReport(rep);
-        setCampusSummary({
-          schedules: campus.schedules.length,
-          openTasks: campus.tasks.filter((t) => t.status !== 'COMPLETED').length,
-          activePresent: campus.attendance.filter((a) => !a.timeOut).length,
-          students: campus.students.length,
-        });
       } catch (err) {
         Alert.alert('Error', (err as Error).message);
       }
@@ -88,26 +73,6 @@ export const AdminOverviewScreen: React.FC = () => {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <Text style={styles.sectionTitle}>Campus & BSIT 3-6 Summary</Text>
-        <View style={styles.grid}>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{campusSummary.students}</Text>
-            <Text style={styles.statLbl}>Students</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{campusSummary.activePresent}</Text>
-            <Text style={styles.statLbl}>Active Time-Ins</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{campusSummary.openTasks}</Text>
-            <Text style={styles.statLbl}>Open Tasks</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{campusSummary.schedules}</Text>
-            <Text style={styles.statLbl}>Schedule Slots</Text>
-          </View>
-        </View>
-
         <View style={styles.card}>
           <View style={styles.reportHead}>
             <View>

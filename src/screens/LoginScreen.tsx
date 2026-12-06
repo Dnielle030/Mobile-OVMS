@@ -38,9 +38,9 @@ export const LoginScreen: React.FC = () => {
           <View style={styles.logo}>
             <Ionicons name="shield-checkmark" size={34} color="#fff" />
           </View>
-          <Text style={styles.title}>Campus Hub & Visitor Security</Text>
+          <Text style={styles.title}>Office Visitor Management</Text>
           <Text style={styles.subtitle}>
-            Visitor Management • Book Reviews • BSIT 3-6 Schedule & Attendance
+            Visitor Monitoring • RBAC Security • Integrated Student QR Pass
           </Text>
         </View>
 

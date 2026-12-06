@@ -54,19 +54,27 @@ export const VisitorCheckInScreen: React.FC = () => {
   const [scanLock, setScanLock] = useState(false);
   const [manualQr, setManualQr] = useState('');
   const [quickPasses, setQuickPasses] = useState<VisitorRecord[]>([]);
+  const [studentPasses, setStudentPasses] = useState<
+    Array<{ id: string; fullName: string; badgeCode: string; department: DepartmentName; qrPayload: string; isCheckedIn: boolean }>
+  >([]);
 
   useEffect(() => {
     if (route.params?.initialMode === 'QR_SCAN') setMode('QR_SCAN');
   }, [route.params?.initialMode]);
 
+  const loadQrPasses = async () => {
+    if (!user) return;
+    const [list, stuList] = await Promise.all([
+      hubService.getVisitors(user),
+      hubService.getStudentQuickPasses(user),
+    ]);
+    setQuickPasses(list.filter((v) => v.status === 'APPROVED' || v.status === 'CHECKED_IN').slice(0, 5));
+    setStudentPasses(stuList.slice(0, 4));
+  };
+
   useEffect(() => {
     if (mode === 'QR_SCAN' && user) {
-      hubService
-        .getVisitors(user)
-        .then((list) =>
-          setQuickPasses(list.filter((v) => v.status === 'APPROVED' || v.status === 'CHECKED_IN').slice(0, 5))
-        )
-        .catch(() => undefined);
+      loadQrPasses().catch(() => undefined);
     }
   }, [mode, user]);
 
@@ -100,8 +108,7 @@ export const VisitorCheckInScreen: React.FC = () => {
         res.action === 'CHECKED_IN' ? 'QR Check-In Success' : 'QR Time-Out Success',
         `${res.visitor.fullName} (${res.visitor.badgeCode})`
       );
-      const list = await hubService.getVisitors(user);
-      setQuickPasses(list.filter((v) => v.status === 'APPROVED' || v.status === 'CHECKED_IN').slice(0, 5));
+      await loadQrPasses();
     } catch (err) {
       Alert.alert('QR Error', (err as Error).message);
     } finally {
@@ -203,6 +210,21 @@ export const VisitorCheckInScreen: React.FC = () => {
             <TouchableOpacity style={[styles.submitBtn, { backgroundColor: Colors.accent }]} onPress={() => void handleQr(manualQr)}>
               <Text style={styles.submitText}>Verify & Process QR</Text>
             </TouchableOpacity>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.quickHeading}>Integrated Student QR Passes</Text>
+            {studentPasses.map((s) => (
+              <TouchableOpacity key={s.id} style={styles.passRow} onPress={() => void handleQr(s.qrPayload)}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.passName}>{s.fullName}</Text>
+                  <Text style={styles.passMeta}>
+                    {s.badgeCode} • {s.department} • {s.isCheckedIn ? 'INSIDE OFFICE' : 'READY TO ENTER'}
+                  </Text>
+                </View>
+                <Text style={styles.passAction}>{s.isCheckedIn ? 'Scan Out' : 'Scan In'}</Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <View style={styles.card}>
