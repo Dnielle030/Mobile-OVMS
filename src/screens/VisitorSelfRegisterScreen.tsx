@@ -69,12 +69,18 @@ export const VisitorSelfRegisterScreen: React.FC<Props> = ({ onBack }) => {
   if (pass) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScreenHeader title="Your Visitor QR Pass" subtitle="Show this to the Receptionist" />
+        <ScreenHeader title="Your Visitor QR Pass" subtitle="Awaiting Administrator Approval" />
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.passCard}>
-            <View style={styles.badgePill}>
-              <Ionicons name="id-card-outline" size={14} color={Colors.primary} />
-              <Text style={styles.badgeText}>{pass.badgeCode}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: Spacing.md, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={styles.badgePill}>
+                <Ionicons name="id-card-outline" size={14} color={Colors.primary} />
+                <Text style={styles.badgeText}>{pass.badgeCode}</Text>
+              </View>
+              <View style={[styles.badgePill, { backgroundColor: Colors.warningSoft }]}>
+                <Ionicons name="time-outline" size={14} color={Colors.warning} />
+                <Text style={[styles.badgeText, { color: Colors.warning }]}>AWAITING APPROVAL</Text>
+              </View>
             </View>
 
             <View style={styles.qrFrame}>
@@ -89,8 +95,8 @@ export const VisitorSelfRegisterScreen: React.FC<Props> = ({ onBack }) => {
               {pass.purpose} • {pass.arrivalDate}
             </Text>
             <Text style={styles.hint}>
-              Keep this screen open or take a screenshot. The receptionist scans it once to check you in,
-              and scans it again when you leave to check you out.
+              Your visit request is awaiting administrator approval before entry. Keep this QR pass open or
+              take a screenshot—once approved, the receptionist will scan it to check you in and out.
             </Text>
           </View>
 
@@ -172,7 +178,7 @@ const styles = StyleSheet.create({
   submitBtn: { marginTop: Spacing.lg, backgroundColor: Colors.primary, paddingVertical: 13, borderRadius: Radius.sm, alignItems: 'center' },
   submitText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   passCard: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.lg, alignItems: 'center', borderWidth: 1, borderColor: Colors.border },
-  badgePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Colors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full, marginBottom: Spacing.md },
+  badgePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Colors.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.full },
   badgeText: { fontSize: 12, fontWeight: '700', color: Colors.primary },
   qrFrame: { padding: Spacing.md, backgroundColor: '#fff', borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.border },
   passName: { fontSize: 17, fontWeight: '800', color: Colors.textPrimary, marginTop: Spacing.md },

@@ -23,7 +23,7 @@ import {
   verifyQrPayload,
 } from '../security/crypto';
 import { computeStayMinutes, getTodayIsoDate } from '../security/dataPrivacy';
-import { requirePermission } from '../security/rbac';
+import { hasPermission, requirePermission } from '../security/rbac';
 import {
   ValidationError,
   VisitorFormInput,
@@ -106,6 +106,48 @@ function appendAudit(
     targetId,
     summary,
   });
+}
+
+async function resolveOrImportVisitorByQr(
+  db: UnifiedDatabase,
+  actor: PublicUser,
+  verified: { visitorId?: string; badgeCode?: string; meta?: import('../security/crypto').PortableQrMeta },
+  rawPayload: string
+): Promise<VisitorRecord | undefined> {
+  let visitor = db.visitors.find((v) => v.id === verified.visitorId);
+  if (visitor || !verified.meta || !verified.visitorId) return visitor;
+
+  const nowIso = new Date().toISOString();
+  visitor = {
+    id: verified.visitorId,
+    badgeCode: verified.badgeCode ?? `V-${new Date().getFullYear()}-${1001 + db.visitors.length}`,
+    fullName: verified.meta.fullName,
+    contactNumber: verified.meta.contactNumber ?? '09170000000',
+    companyOrAddress: verified.meta.companyOrAddress,
+    purpose: verified.meta.purpose,
+    hostEmployee: verified.meta.hostEmployee,
+    department: (verified.meta.department as DepartmentName) ?? 'DIT',
+    arrivalDate: verified.meta.arrivalDate ?? getTodayIsoDate(),
+    timeIn: null,
+    timeOut: null,
+    status: verified.meta.pendingApproval ? 'PENDING_APPROVAL' : 'APPROVED',
+    checkInMethod: 'QR_CODE',
+    qrPayload: rawPayload.trim(),
+    registeredByUserId: 'portable_qr',
+    registeredByName: 'Portable QR Pass',
+    updatedAt: nowIso,
+  };
+  db.visitors.unshift(visitor);
+  appendAudit(
+    db,
+    actor,
+    'VISITOR_REGISTERED',
+    'VISITOR',
+    `Imported portable QR pass for ${visitor.fullName} (${visitor.badgeCode})${verified.meta.pendingApproval ? ' — awaiting admin approval' : ''}.`,
+    visitor.id
+  );
+  await saveDb(db);
+  return visitor;
 }
 
 export const hubService = {
@@ -222,7 +264,16 @@ export const hubService = {
       timeOut: null,
       status: requiresApproval ? 'PENDING_APPROVAL' : 'CHECKED_IN',
       checkInMethod,
-      qrPayload: await signQrPayload(id, badgeCode),
+      qrPayload: await signQrPayload(id, badgeCode, {
+        fullName: input.fullName,
+        contactNumber: input.contactNumber,
+        companyOrAddress: input.companyOrAddress,
+        purpose: input.purpose,
+        hostEmployee: input.hostEmployee,
+        department: input.department,
+        arrivalDate: input.arrivalDate,
+        pendingApproval: requiresApproval,
+      }),
       registeredByUserId: actor.id,
       registeredByName: actor.fullName,
       notes: input.notes,
@@ -256,7 +307,7 @@ export const hubService = {
       (v) =>
         v.contactNumber === input.contactNumber &&
         v.arrivalDate === input.arrivalDate &&
-        v.status === 'APPROVED'
+        (v.status === 'APPROVED' || v.status === 'PENDING_APPROVAL')
     ).length;
     if (unused >= 3) {
       throw new ValidationError('Too many unused passes for this contact number. Please see the receptionist.');
@@ -278,9 +329,18 @@ export const hubService = {
       arrivalDate: input.arrivalDate,
       timeIn: null,
       timeOut: null,
-      status: 'APPROVED',
+      status: 'PENDING_APPROVAL',
       checkInMethod: 'QR_CODE',
-      qrPayload: await signQrPayload(id, badgeCode),
+      qrPayload: await signQrPayload(id, badgeCode, {
+        fullName: input.fullName,
+        contactNumber: input.contactNumber,
+        companyOrAddress: input.companyOrAddress,
+        purpose: input.purpose,
+        hostEmployee: input.hostEmployee,
+        department: input.department,
+        arrivalDate: input.arrivalDate,
+        pendingApproval: true,
+      }),
       registeredByUserId: 'self_service',
       registeredByName: 'Self-Service (Visitor)',
       notes: input.notes,
@@ -293,7 +353,7 @@ export const hubService = {
       { id: 'self_service', fullName: record.fullName, role: 'SYSTEM' },
       'VISITOR_REGISTERED',
       'VISITOR',
-      `Self-registered ${record.fullName} (${record.department}). QR pass issued (${badgeCode}).`,
+      `Self-registered ${record.fullName} (${record.department}). Awaiting admin approval (${badgeCode}).`,
       record.id
     );
     await saveDb(db);
@@ -314,9 +374,29 @@ export const hubService = {
       throw new ValidationError(verified.reason ?? 'Invalid QR code.');
     }
     const db = await getDb();
-    const visitor = db.visitors.find((v) => v.id === verified.visitorId);
+    const visitor = await resolveOrImportVisitorByQr(db, actor, verified, qrPayload);
     if (!visitor) throw new Error('QR pass does not match any registered visitor.');
 
+    if (visitor.status === 'PENDING_APPROVAL') {
+      if (hasPermission(actor.role, 'approval:decide')) {
+        const nowIso = new Date().toISOString();
+        visitor.status = 'APPROVED';
+        visitor.approvedByUserId = actor.id;
+        visitor.approvedByName = actor.fullName;
+        visitor.updatedAt = nowIso;
+        appendAudit(
+          db,
+          actor,
+          'VISITOR_APPROVED',
+          'VISITOR',
+          `Auto-approved ${visitor.badgeCode} (${visitor.fullName}) via Admin QR scan.`,
+          visitor.id
+        );
+        await saveDb(db);
+        return { visitor, nextAction: 'CHECK_IN' };
+      }
+      return { visitor, nextAction: null, reason: 'Awaiting administrator approval before entry.' };
+    }
     if (visitor.status === 'APPROVED') return { visitor, nextAction: 'CHECK_IN' };
     if (visitor.status === 'CHECKED_IN') return { visitor, nextAction: 'CHECK_OUT' };
     return { visitor, nextAction: null, reason: `This pass cannot be used (status: ${visitor.status}).` };
@@ -382,8 +462,24 @@ export const hubService = {
       throw new ValidationError(verified.reason ?? 'Invalid QR code.');
     }
     const db = await getDb();
-    const record = db.visitors.find((v) => v.id === verified.visitorId);
+    const record = await resolveOrImportVisitorByQr(db, actor, verified, qrPayload);
     if (record) {
+      if (record.status === 'PENDING_APPROVAL' && hasPermission(actor.role, 'approval:decide')) {
+        const nowIso = new Date().toISOString();
+        record.status = 'APPROVED';
+        record.approvedByUserId = actor.id;
+        record.approvedByName = actor.fullName;
+        record.updatedAt = nowIso;
+        appendAudit(
+          db,
+          actor,
+          'VISITOR_APPROVED',
+          'VISITOR',
+          `Auto-approved ${record.badgeCode} (${record.fullName}) via Admin QR scan.`,
+          record.id
+        );
+        await saveDb(db);
+      }
       if (record.status === 'APPROVED') {
         return { visitor: await this.checkInVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_IN' };
       }

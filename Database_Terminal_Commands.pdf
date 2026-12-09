@@ -1,0 +1,132 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+7 0 obj
+<< /Length 4995 >>
+stream
+0.118 0.227 0.541 rg
+BT /F2 17 Tf 48 746 Td (Database Terminal Commands \(PowerShell\)) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 10 Tf 48 728 Td (Office Visitor Management System \(OVMS\) - Node.js SQLite Backend) Tj ET
+0.145 0.388 0.922 RG 1.5 w 48 718 m 564 718 l S
+0.118 0.251 0.686 rg
+BT /F2 9 Tf 48 700 Td (Database File: C:\\Users\\miggy\\.gemini\\antigravity\\scratch\\campus-hub-system\\backend\\campus_hub.sqlite) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 8.5 Tf 48 687 Td (Uses Node.js built-in node:sqlite \(no extra SQLite CLI install needed\). Expo Go mobile data uses device AsyncStorage.) Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 667 Td (1. Navigate to Backend & Initialize the Database) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 654 Td (Creates or opens campus_hub.sqlite and seeds initial users and sample visitor records.) Tj ET
+0.945 0.961 0.976 rg
+48 603 516 43 re f
+0.796 0.835 0.882 RG 0.5 w
+48 603 516 43 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 634 Td (Set-Location "C:\\Users\\miggy\\.gemini\\antigravity\\scratch\\campus-hub-system\\backend") Tj ET
+BT /F3 8.2 Tf 56 623 Td (node -e "const { createDatabase } = require\('./db'\); const db = createDatabase\(\);) Tj ET
+BT /F3 8.2 Tf 56 612 Td (console.log\('Database ready'\); db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 589 Td (2. List All Database Tables) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 576 Td (Shows the tables inside campus_hub.sqlite \(users, visitors, activity_logs\).) Tj ET
+0.945 0.961 0.976 rg
+48 525 516 43 re f
+0.796 0.835 0.882 RG 0.5 w
+48 525 516 43 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 556 Td (node -e "const { DatabaseSync } = require\('node:sqlite'\); const db = new) Tj ET
+BT /F3 8.2 Tf 56 545 Td (DatabaseSync\('./campus_hub.sqlite'\); console.table\(db.prepare\(\\"SELECT name FROM) Tj ET
+BT /F3 8.2 Tf 56 534 Td (sqlite_master WHERE type='table'\\"\).all\(\)\); db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 511 Td (3. View All Users \(Roles & Departments\)) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 498 Td (Displays user accounts, roles \(ADMIN, RECEPTIONIST, STUDENT\), and departments.) Tj ET
+0.945 0.961 0.976 rg
+48 447 516 43 re f
+0.796 0.835 0.882 RG 0.5 w
+48 447 516 43 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 478 Td (node -e "const { DatabaseSync } = require\('node:sqlite'\); const db = new) Tj ET
+BT /F3 8.2 Tf 56 467 Td (DatabaseSync\('./campus_hub.sqlite'\); console.table\(db.prepare\('SELECT id, username,) Tj ET
+BT /F3 8.2 Tf 56 456 Td (full_name, role, department, is_active FROM users'\).all\(\)\); db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 433 Td (4. View Password Hashes \(scrypt\)) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 420 Td (Demonstrates salted scrypt password hashing \(no plaintext passwords stored\).) Tj ET
+0.945 0.961 0.976 rg
+48 369 516 43 re f
+0.796 0.835 0.882 RG 0.5 w
+48 369 516 43 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 400 Td (node -e "const { DatabaseSync } = require\('node:sqlite'\); const db = new) Tj ET
+BT /F3 8.2 Tf 56 389 Td (DatabaseSync\('./campus_hub.sqlite'\); console.log\(db.prepare\('SELECT username, role,) Tj ET
+BT /F3 8.2 Tf 56 378 Td (password_hash FROM users'\).all\(\)\); db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 355 Td (5. View Visitor Records) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 342 Td (Displays visitor badge codes, departments, purposes, statuses, and arrival dates.) Tj ET
+0.945 0.961 0.976 rg
+48 280 516 54 re f
+0.796 0.835 0.882 RG 0.5 w
+48 280 516 54 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 322 Td (node -e "const { DatabaseSync } = require\('node:sqlite'\); const db = new) Tj ET
+BT /F3 8.2 Tf 56 311 Td (DatabaseSync\('./campus_hub.sqlite'\); console.table\(db.prepare\('SELECT badge_code,) Tj ET
+BT /F3 8.2 Tf 56 300 Td (full_name, department, purpose, status, arrival_date FROM visitors'\).all\(\)\);) Tj ET
+BT /F3 8.2 Tf 56 289 Td (db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 266 Td (6. View Activity Logs \(Audit Trail\)) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 253 Td (Displays recorded security and visitor activity events.) Tj ET
+0.945 0.961 0.976 rg
+48 202 516 43 re f
+0.796 0.835 0.882 RG 0.5 w
+48 202 516 43 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 233 Td (node -e "const { DatabaseSync } = require\('node:sqlite'\); const db = new) Tj ET
+BT /F3 8.2 Tf 56 222 Td (DatabaseSync\('./campus_hub.sqlite'\); console.table\(db.prepare\('SELECT timestamp,) Tj ET
+BT /F3 8.2 Tf 56 211 Td (actor_name, actor_role, action, summary FROM activity_logs'\).all\(\)\); db.close\(\);") Tj ET
+0.059 0.090 0.165 rg
+BT /F2 11 Tf 48 188 Td (7. Start Backend API Server & Run Security Tests) Tj ET
+0.278 0.333 0.412 rg
+BT /F1 9 Tf 48 175 Td (Starts the REST server on http://localhost:4001 or runs automated security & SQLi tests.) Tj ET
+0.945 0.961 0.976 rg
+48 135 516 32 re f
+0.796 0.835 0.882 RG 0.5 w
+48 135 516 32 re S
+0.059 0.090 0.165 rg
+BT /F3 8.2 Tf 56 155 Td (node server.js) Tj ET
+BT /F3 8.2 Tf 56 144 Td (node test.js) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000261 00000 n 
+0000000331 00000 n 
+0000000406 00000 n 
+0000000474 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+5521
+%%EOF

@@ -57,7 +57,7 @@ export const VisitorDashboardScreen: React.FC = () => {
   const today = getTodayIsoDate();
   const inside = visitors.filter((v) => v.status === 'CHECKED_IN');
   const todayCount = visitors.filter((v) => v.arrivalDate === today).length;
-  const pendingCount = visitors.filter((v) => v.status === 'PENDING_APPROVAL').length;
+  const pendingApproval = visitors.filter((v) => v.status === 'PENDING_APPROVAL');
   const approved = visitors.filter((v) => v.status === 'APPROVED');
 
   const handleTimeOut = async (v: VisitorRecord) => {
@@ -113,7 +113,7 @@ export const VisitorDashboardScreen: React.FC = () => {
             <Text style={styles.statLbl}>Today's Visits</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statVal, { color: Colors.warning }]}>{pendingCount}</Text>
+            <Text style={[styles.statVal, { color: Colors.warning }]}>{pendingApproval.length}</Text>
             <Text style={styles.statLbl}>Pending</Text>
           </View>
         </View>
@@ -134,6 +134,29 @@ export const VisitorDashboardScreen: React.FC = () => {
             <Text style={styles.quickTitle}>QR Check-In / Out</Text>
           </TouchableOpacity>
         </View>
+
+        {pendingApproval.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>Awaiting Admin Approval ({pendingApproval.length})</Text>
+            {pendingApproval.map((v) => (
+              <View key={v.id} style={styles.card}>
+                <View style={styles.rowTop}>
+                  <Text style={styles.name}>{v.fullName}</Text>
+                  <StatusBadge status={v.status} />
+                </View>
+                <Text style={styles.meta}>
+                  {v.badgeCode} • {v.department} • Host: {v.hostEmployee}
+                </Text>
+                <Text style={styles.meta}>Purpose: {v.purpose}</Text>
+                <View style={styles.actions}>
+                  <TouchableOpacity style={styles.qrBtn} onPress={() => setQrVisitor(v)}>
+                    <Text style={styles.qrText}>QR Pass</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
 
         {approved.length > 0 ? (
           <>

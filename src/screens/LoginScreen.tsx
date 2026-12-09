@@ -43,7 +43,7 @@ export const LoginScreen: React.FC<Props> = ({ onVisitorRegister }) => {
           <View style={styles.logo}>
             <Ionicons name="shield-checkmark" size={34} color="#fff" />
           </View>
-          <Text style={styles.title}>Office Visitor Management</Text>
+          <Text style={styles.title}>Office Visitor Management System</Text>
           <Text style={styles.subtitle}>
             Visitor Monitoring • RBAC Security • QR Visitor Pass
           </Text>

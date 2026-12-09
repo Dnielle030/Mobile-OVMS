@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "campus-hub-system",
+    "name": "Office Visitor Management System",
     "slug": "campus-hub-system",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,13 +16,19 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dan030.campushubsystem"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7e136011-3e2c-4612-915c-41e69d8a057a"
+      }
+    }
   }
 }
