@@ -57,13 +57,7 @@ export const VisitorDashboardScreen: React.FC = () => {
   const today = getTodayIsoDate();
   const inside = visitors.filter((v) => v.status === 'CHECKED_IN');
   const todayCount = visitors.filter((v) => v.arrivalDate === today).length;
-<<<<<<< HEAD
   const pendingApproval = visitors.filter((v) => v.status === 'PENDING_APPROVAL');
-=======
-  const pendingCount = visitors.filter(
-    (v) => v.status === 'PENDING_APPROVAL' || v.status === 'AWAITING_CHECK_IN'
-  ).length;
->>>>>>> 83866fca33218636e77dcceb8dc45b8e6281d2f9
   const approved = visitors.filter((v) => v.status === 'APPROVED');
   const awaitingCheckIn = visitors.filter((v) => v.status === 'AWAITING_CHECK_IN');
 
