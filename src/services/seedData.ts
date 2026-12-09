@@ -194,7 +194,7 @@ export async function buildInitialDatabase(): Promise<UnifiedDatabase> {
       arrivalDate: today,
       timeIn: null,
       timeOut: null,
-      status: 'APPROVED',
+      status: 'AWAITING_CHECK_IN',
       checkInMethod: 'QR_CODE',
       registeredByUserId: 'self_service',
       registeredByName: 'Self-Service (Visitor)',

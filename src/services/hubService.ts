@@ -72,6 +72,16 @@ async function getDb(): Promise<UnifiedDatabase> {
           delete loose.studentVisitPrefs;
           changed = true;
         }
+        for (const visitor of existing.visitors) {
+          if (
+            visitor.registeredByUserId === 'self_service' &&
+            visitor.status === 'APPROVED' &&
+            visitor.timeIn === null
+          ) {
+            visitor.status = 'AWAITING_CHECK_IN';
+            changed = true;
+          }
+        }
         if (changed) await writeJsonItem(DB_KEY, existing);
         return existing;
       }
@@ -295,8 +305,8 @@ export const hubService = {
 
   /**
    * PUBLIC (no login). A visitor fills the form and receives a signed QR pass.
-   * The record is created as APPROVED with no time-in, so the receptionist's
-   * first scan checks the visitor in and the second scan checks them out.
+   * The visitor remains unapproved and outside until the receptionist scans
+   * the pass to check them in.
    */
   async registerVisitorSelfService(rawInput: VisitorFormInput): Promise<VisitorRecord> {
     const input = validateVisitorInput(rawInput);
@@ -307,7 +317,11 @@ export const hubService = {
       (v) =>
         v.contactNumber === input.contactNumber &&
         v.arrivalDate === input.arrivalDate &&
+<<<<<<< HEAD
         (v.status === 'APPROVED' || v.status === 'PENDING_APPROVAL')
+=======
+        (v.status === 'APPROVED' || v.status === 'AWAITING_CHECK_IN')
+>>>>>>> 83866fca33218636e77dcceb8dc45b8e6281d2f9
     ).length;
     if (unused >= 3) {
       throw new ValidationError('Too many unused passes for this contact number. Please see the receptionist.');
@@ -329,7 +343,11 @@ export const hubService = {
       arrivalDate: input.arrivalDate,
       timeIn: null,
       timeOut: null,
+<<<<<<< HEAD
       status: 'PENDING_APPROVAL',
+=======
+      status: 'AWAITING_CHECK_IN',
+>>>>>>> 83866fca33218636e77dcceb8dc45b8e6281d2f9
       checkInMethod: 'QR_CODE',
       qrPayload: await signQrPayload(id, badgeCode, {
         fullName: input.fullName,
@@ -377,6 +395,7 @@ export const hubService = {
     const visitor = await resolveOrImportVisitorByQr(db, actor, verified, qrPayload);
     if (!visitor) throw new Error('QR pass does not match any registered visitor.');
 
+<<<<<<< HEAD
     if (visitor.status === 'PENDING_APPROVAL') {
       if (hasPermission(actor.role, 'approval:decide')) {
         const nowIso = new Date().toISOString();
@@ -398,6 +417,11 @@ export const hubService = {
       return { visitor, nextAction: null, reason: 'Awaiting administrator approval before entry.' };
     }
     if (visitor.status === 'APPROVED') return { visitor, nextAction: 'CHECK_IN' };
+=======
+    if (visitor.status === 'APPROVED' || visitor.status === 'AWAITING_CHECK_IN') {
+      return { visitor, nextAction: 'CHECK_IN' };
+    }
+>>>>>>> 83866fca33218636e77dcceb8dc45b8e6281d2f9
     if (visitor.status === 'CHECKED_IN') return { visitor, nextAction: 'CHECK_OUT' };
     return { visitor, nextAction: null, reason: `This pass cannot be used (status: ${visitor.status}).` };
   },
@@ -407,7 +431,10 @@ export const hubService = {
     const db = await getDb();
     const record = db.visitors.find((v) => v.id === visitorId);
     if (!record) throw new Error('Visitor record not found.');
-    if (record.status !== 'APPROVED') {
+    if (
+      record.status !== 'APPROVED' &&
+      !(record.status === 'AWAITING_CHECK_IN' && method === 'QR_CODE')
+    ) {
       throw new Error(`Visitor cannot check in from status "${record.status}".`);
     }
     const nowIso = new Date().toISOString();
@@ -464,6 +491,7 @@ export const hubService = {
     const db = await getDb();
     const record = await resolveOrImportVisitorByQr(db, actor, verified, qrPayload);
     if (record) {
+<<<<<<< HEAD
       if (record.status === 'PENDING_APPROVAL' && hasPermission(actor.role, 'approval:decide')) {
         const nowIso = new Date().toISOString();
         record.status = 'APPROVED';
@@ -481,6 +509,9 @@ export const hubService = {
         await saveDb(db);
       }
       if (record.status === 'APPROVED') {
+=======
+      if (record.status === 'APPROVED' || record.status === 'AWAITING_CHECK_IN') {
+>>>>>>> 83866fca33218636e77dcceb8dc45b8e6281d2f9
         return { visitor: await this.checkInVisitor(actor, record.id, 'QR_CODE'), action: 'CHECKED_IN' };
       }
       if (record.status === 'CHECKED_IN') {
